@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f5f2e9;
+  --color-cream: #fdfbf5;
+  --color-ink: #16241c;
+  --color-muted: #68715f;
+  --color-line: #e4dece;
+  --color-forest: #14532d;
+  --color-leaf: #237a45;
+  --color-lime: #d9f99d;
+  --color-lime-soft: #eefbc9;
+  --color-amber: #f0b429;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  --shadow-soft: 0 1px 2px rgba(22, 36, 28, 0.05),
+    0 18px 40px -24px rgba(22, 36, 28, 0.35);
+  --shadow-lift: 0 2px 4px rgba(22, 36, 28, 0.05),
+    0 28px 56px -22px rgba(22, 36, 28, 0.32);
+
+  --radius-4xl: 2rem;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    background-color: var(--color-lime);
+    color: var(--color-forest);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-leaf);
+    outline-offset: 3px;
+  }
+}
+
+@utility paper-dots {
+  background-image: radial-gradient(
+    rgba(20, 83, 45, 0.09) 0.7px,
+    transparent 0.7px
+  );
+  background-size: 16px 16px;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise {
+  animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+}
+
+.soft-pulse {
+  animation: soft-pulse 2.4s ease-in-out infinite;
+}
+
+@media print {
+  @page {
+    margin: 10mm;
+    size: A4;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  body > div > header,
+  body > div > footer,
+  body > div > div > header,
+  body > div > div > footer,
+  .kb-print-hide {
+    display: none !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .kb-labels {
+    color: #16241c;
+  }
+
+  .kb-label-aisle {
+    break-inside: avoid;
+  }
+
+  .kb-label {
+    break-inside: avoid;
+    border-color: #c9c2b0 !important;
+    background: #ffffff !important;
+  }
+}
