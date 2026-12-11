@@ -102,3 +102,4 @@ These are sequenced in the pilot plan: validate stock accuracy and pickup retent
 4. Add CSV inventory import + reconciliation reporting for the store’s POS.
 5. Run a 6-week pilot: weekly 50-SKU audit, target ≥90% stock accuracy and <2% freshness complaints.
 # Kartbuddy
+# Kartbuddy
