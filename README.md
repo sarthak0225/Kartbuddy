@@ -9,7 +9,7 @@ The pilot runs at FreshMart, Koramangala. The codebase has since grown into a mu
 ## Stack
 
 - **Next.js App Router + TypeScript + Tailwind CSS v4**
-- **Supabase Postgres + Drizzle ORM** (`postgres-js` driver, transaction pooler in production)
+- **Supabase Postgres + Drizzle ORM** (node-postgres `pg` driver, transaction pooler in production)
 - **Supabase Storage** for shelf-walk photos (public `shelf-photos` bucket)
 - Route groups: `(shop)`, `(staff)`, `(admin)`, `(super-admin)`
 - Server actions for checkout, stock updates, shelf walks, order transitions, scanner operations, and admin/platform mutations
@@ -100,6 +100,7 @@ All store data is scoped to the signed-in store; platform queries are scoped to 
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | Pooled Postgres URL used by the app. Supabase transaction pooler (port `6543`) in production. |
 | `MIGRATION_DATABASE_URL` | Migrations | Direct or session connection (port `5432`) used by `db:migrate` / `db:seed`. Falls back to `DATABASE_URL`. |
+| `DATABASE_POOL_MAX` | No | Max pooled connections per serverless instance. Defaults to `5`. |
 | `AUTH_PIN_PEPPER` | Yes | Secret appended to PINs before scrypt hashing. Must match the value used when seeding. |
 | `SESSION_TTL_HOURS` | No | Session lifetime in hours. Defaults to `12`. |
 | `COOKIE_SECURE` | Production | `true` on HTTPS, `false` for `http://localhost`. |

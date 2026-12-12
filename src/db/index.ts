@@ -1,5 +1,5 @@
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import * as schema from "./schema";
 
 const connectionString = process.env.DATABASE_URL;
@@ -10,28 +10,36 @@ if (!connectionString) {
   );
 }
 
+// pg treats sslmode=require as verify-full in some versions. We set explicit
+// SSL options below (Supabase's pooler uses its own CA chain), so drop it.
+const databaseUrl = new URL(connectionString);
+databaseUrl.searchParams.delete("sslmode");
+const normalizedConnectionString = databaseUrl.toString();
+
 const isLocalDatabase =
-  connectionString.includes("127.0.0.1") ||
-  connectionString.includes("localhost") ||
-  connectionString.includes("0.0.0.0");
+  normalizedConnectionString.includes("127.0.0.1") ||
+  normalizedConnectionString.includes("localhost") ||
+  normalizedConnectionString.includes("0.0.0.0");
 
 const globalForDb = globalThis as unknown as {
-  kartbuddySql?: ReturnType<typeof postgres>;
+  kartbuddyPool?: Pool;
 };
 
-const sql =
-  globalForDb.kartbuddySql ??
-  postgres(connectionString, {
-    prepare: false,
-    max: process.env.NODE_ENV === "production" ? 1 : 5,
-    idle_timeout: 20,
-    connect_timeout: 15,
-    ssl: isLocalDatabase ? false : "require",
+const pool =
+  globalForDb.kartbuddyPool ??
+  new Pool({
+    connectionString: normalizedConnectionString,
+    // Serverless instances can safely hold a few pooled connections. A single
+    // connection deadlocks when a page runs multiple queries with Promise.all.
+    max: Number(process.env.DATABASE_POOL_MAX ?? 5),
+    idleTimeoutMillis: 20_000,
+    connectionTimeoutMillis: 15_000,
+    ssl: isLocalDatabase ? false : { rejectUnauthorized: false },
   });
 
 if (process.env.NODE_ENV !== "production") {
-  globalForDb.kartbuddySql = sql;
+  globalForDb.kartbuddyPool = pool;
 }
 
-export const db = drizzle(sql, { schema });
+export const db = drizzle(pool, { schema });
 export type DB = typeof db;
