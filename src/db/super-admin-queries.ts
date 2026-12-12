@@ -103,7 +103,7 @@ const storeUsage = {
   isActive: stores.isActive,
   suspendedReason: stores.suspendedReason,
   createdAt: stores.createdAt,
-  productCount: sql<number>`(select count(*) from store_products where store_products.store_id = stores.id and store_products.is_archived = 0)`,
+  productCount: sql<number>`(select count(*) from store_products where store_products.store_id = stores.id and store_products.is_archived = false)`,
   staffCount: sql<number>`(select count(*) from staff where staff.store_id = stores.id)`,
   orderCount: sql<number>`(select count(*) from orders where orders.store_id = stores.id)`,
   orderValuePaise: sql<number>`(select coalesce(sum(total_paise), 0) from orders where orders.store_id = stores.id and orders.status <> 'cancelled')`,
@@ -156,7 +156,7 @@ export async function getPlatformOrgs() {
     .select({
       org: orgs,
       storeCount: sql<number>`(select count(*) from stores where stores.org_id = orgs.id)`,
-      activeStoreCount: sql<number>`(select count(*) from stores where stores.org_id = orgs.id and stores.is_active = 1)`,
+      activeStoreCount: sql<number>`(select count(*) from stores where stores.org_id = orgs.id and stores.is_active = true)`,
       accountCount: sql<number>`(select count(*) from auth_accounts where auth_accounts.org_id = orgs.id)`,
       orderCount: sql<number>`(select count(*) from orders inner join stores s on s.id = orders.store_id where s.org_id = orgs.id)`,
       orderValuePaise: sql<number>`(select coalesce(sum(orders.total_paise), 0) from orders inner join stores s on s.id = orders.store_id where s.org_id = orgs.id and orders.status <> 'cancelled')`,
@@ -367,8 +367,8 @@ export async function getPlatformHealth() {
         .groupBy(authEvents.event),
       db
         .select({
-          active: sql<number>`sum(case when expires_at > ${Date.now()} then 1 else 0 end)`,
-          expired: sql<number>`sum(case when expires_at <= ${Date.now()} then 1 else 0 end)`,
+          active: sql<number>`sum(case when expires_at > now() then 1 else 0 end)`,
+          expired: sql<number>`sum(case when expires_at <= now() then 1 else 0 end)`,
         })
         .from(authSessions),
       db

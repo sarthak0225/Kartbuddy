@@ -2,24 +2,23 @@ import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpRight,
+  Barcode as BarcodeIcon,
   CheckCircle2,
   ClipboardList,
   Clock3,
   PackageCheck,
-  QrCode as QrCodeIcon,
   ScanLine,
   ShoppingBasket,
   XCircle,
 } from "lucide-react";
+import { Barcode } from "@/components/barcode";
 import { OrderStatusChip } from "@/components/order-status-chip";
-import { QrCode } from "@/components/qr-code";
 import { getOrdersWithItems, getStore } from "@/db/queries";
 import {
   nextOrderActionLabel,
   nextOrderStatus,
   pickupStatusSteps,
 } from "@/lib/order-status";
-import { pickupPayload } from "@/lib/qr";
 import {
   formatINR,
   formatTime,
@@ -265,14 +264,14 @@ export default async function StaffOrdersPage() {
                     {order.status === "ready" ? (
                       <details className="relative">
                         <summary className="inline-flex cursor-pointer list-none items-center justify-center gap-1 rounded-full border border-line px-3 py-2 text-[10px] font-semibold text-muted hover:border-forest/30 hover:text-forest">
-                          <QrCodeIcon /> Pickup QR
+                          <BarcodeIcon className="h-3.5 w-3.5" /> Pickup
+                          barcode
                         </summary>
-                        <div className="mt-2 flex justify-center rounded-2xl border border-line bg-cream p-2 lg:absolute lg:right-0 lg:z-20 lg:w-40">
-                          <QrCode
-                            value={pickupPayload(order.publicId)}
-                            size={140}
-                            label={`Pickup QR for ${order.publicId}`}
-                            className="w-32 [&_svg]:h-auto [&_svg]:w-full"
+                        <div className="mt-2 flex justify-center rounded-2xl border border-line bg-cream p-2 shadow-soft lg:absolute lg:bottom-full lg:right-0 lg:z-20 lg:mb-2 lg:mt-0 lg:w-64">
+                          <Barcode
+                            value={order.publicId}
+                            width={1.5}
+                            className="h-auto w-full"
                           />
                         </div>
                       </details>

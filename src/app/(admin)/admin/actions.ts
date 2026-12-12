@@ -108,15 +108,16 @@ export async function updateCatalogItemAction(
   }
 
   try {
-    db.transaction((tx) => {
-      tx.update(products)
+    await db.transaction(async (tx) => {
+      await tx
+        .update(products)
         .set({
           barcode: data.barcode?.trim() ? data.barcode.trim() : null,
         })
-        .where(eq(products.id, row.productId))
-        .run();
+        .where(eq(products.id, row.productId));
 
-      tx.update(storeProducts)
+      await tx
+        .update(storeProducts)
         .set({
           pricePaise,
           mrpPaise,
@@ -134,26 +135,23 @@ export async function updateCatalogItemAction(
             eq(storeProducts.id, row.id),
             eq(storeProducts.storeId, session.storeId),
           ),
-        )
-        .run();
+        );
 
       if (
         row.stockState !== data.stockState ||
         row.qtyEstimate !== data.qty ||
         row.pricePaise !== pricePaise
       ) {
-        tx.insert(inventoryEvents)
-          .values({
-            storeProductId: row.id,
-            oldState: row.stockState,
-            newState: data.stockState,
-            oldQty: row.qtyEstimate,
-            newQty: data.qty,
-            source: "admin",
-            note: "Catalogue edit",
-            actor: session.name,
-          })
-          .run();
+        await tx.insert(inventoryEvents).values({
+          storeProductId: row.id,
+          oldState: row.stockState,
+          newState: data.stockState,
+          oldQty: row.qtyEstimate,
+          newQty: data.qty,
+          source: "admin",
+          note: "Catalogue edit",
+          actor: session.name,
+        });
       }
     });
   } catch (error) {
@@ -245,20 +243,19 @@ export async function createCatalogItemAction(
   let storeProductId = "";
 
   try {
-    db.transaction((tx) => {
+    await db.transaction(async (tx) => {
       let slug = baseSlug;
       for (let attempt = 1; attempt <= 20; attempt += 1) {
-        const existing = tx
+        const [existing] = await tx
           .select({ id: products.id })
           .from(products)
           .where(eq(products.slug, slug))
-          .limit(1)
-          .get();
+          .limit(1);
         if (!existing) break;
         slug = `${baseSlug}-${attempt + 1}`;
       }
 
-      const product = tx
+      const [product] = await tx
         .insert(products)
         .values({
           categoryId: data.categoryId,
@@ -271,10 +268,9 @@ export async function createCatalogItemAction(
           emoji: data.emoji || "🛒",
           barcode: data.barcode?.trim() ? data.barcode.trim() : null,
         })
-        .returning()
-        .get();
+        .returning();
 
-      const storeProduct = tx
+      const [storeProduct] = await tx
         .insert(storeProducts)
         .values({
           storeId: session.storeId,
@@ -290,23 +286,20 @@ export async function createCatalogItemAction(
           lastVerifiedBy: session.name,
           inventorySource: "manual",
         })
-        .returning()
-        .get();
+        .returning();
 
       storeProductId = storeProduct.id;
 
-      tx.insert(inventoryEvents)
-        .values({
-          storeProductId: storeProduct.id,
-          oldState: null,
-          newState: data.stockState,
-          oldQty: null,
-          newQty: data.qty,
-          source: "admin",
-          note: "Product added to catalogue",
-          actor: session.name,
-        })
-        .run();
+      await tx.insert(inventoryEvents).values({
+        storeProductId: storeProduct.id,
+        oldState: null,
+        newState: data.stockState,
+        oldQty: null,
+        newQty: data.qty,
+        source: "admin",
+        note: "Product added to catalogue",
+        actor: session.name,
+      });
     });
   } catch (error) {
     console.error("createCatalogItemAction", error);
@@ -340,28 +333,26 @@ export async function archiveCatalogItemAction(formData: FormData) {
     .limit(1);
   if (!row) return;
 
-  db.transaction((tx) => {
-    tx.update(storeProducts)
+  await db.transaction(async (tx) => {
+    await tx
+      .update(storeProducts)
       .set({ isArchived: true, updatedAt: new Date() })
       .where(
         and(
           eq(storeProducts.id, row.id),
           eq(storeProducts.storeId, session.storeId),
         ),
-      )
-      .run();
-    tx.insert(inventoryEvents)
-      .values({
-        storeProductId: row.id,
-        oldState: row.stockState,
-        newState: row.stockState,
-        oldQty: row.qtyEstimate,
-        newQty: row.qtyEstimate,
-        source: "admin",
-        note: "Product archived from the storefront",
-        actor: session.name,
-      })
-      .run();
+      );
+    await tx.insert(inventoryEvents).values({
+      storeProductId: row.id,
+      oldState: row.stockState,
+      newState: row.stockState,
+      oldQty: row.qtyEstimate,
+      newQty: row.qtyEstimate,
+      source: "admin",
+      note: "Product archived from the storefront",
+      actor: session.name,
+    });
   });
 
   revalidatePath("/admin/catalog");
@@ -387,8 +378,9 @@ export async function cancelOrderAction(formData: FormData) {
   if (order.status === "completed" || order.status === "cancelled") return;
 
   const now = new Date();
-  db.transaction((tx) => {
-    tx.update(orders)
+  await db.transaction(async (tx) => {
+    await tx
+      .update(orders)
       .set({
         status: "cancelled",
         cancelReason: reason || "Cancelled by the store",
@@ -399,19 +391,16 @@ export async function cancelOrderAction(formData: FormData) {
           eq(orders.id, order.id),
           eq(orders.storeId, session.storeId),
         ),
-      )
-      .run();
-    tx.insert(orderEvents)
-      .values({
-        orderId: order.id,
-        status: "cancelled",
-        note: reason
-          ? `Cancelled by admin · ${reason}`
-          : "Cancelled by admin",
-        actor: session.name,
-        createdAt: now,
-      })
-      .run();
+      );
+    await tx.insert(orderEvents).values({
+      orderId: order.id,
+      status: "cancelled",
+      note: reason
+        ? `Cancelled by admin · ${reason}`
+        : "Cancelled by admin",
+      actor: session.name,
+      createdAt: now,
+    });
   });
 
   revalidatePath("/admin/orders");
@@ -442,20 +431,18 @@ export async function advanceOrderFromAdminAction(formData: FormData) {
   if (!next || next === "completed") return;
 
   const now = new Date();
-  db.transaction((tx) => {
-    tx.update(orders)
+  await db.transaction(async (tx) => {
+    await tx
+      .update(orders)
       .set({ status: next, updatedAt: now })
-      .where(eq(orders.id, order.id))
-      .run();
-    tx.insert(orderEvents)
-      .values({
-        orderId: order.id,
-        status: next,
-        note: "Status advanced from admin console",
-        actor: session.name,
-        createdAt: now,
-      })
-      .run();
+      .where(eq(orders.id, order.id));
+    await tx.insert(orderEvents).values({
+      orderId: order.id,
+      status: next,
+      note: "Status advanced from admin console",
+      actor: session.name,
+      createdAt: now,
+    });
   });
 
   revalidatePath("/admin/orders");
@@ -501,8 +488,8 @@ export async function quickUpdateStockAction(formData: FormData) {
   if (!row) return;
 
   const now = new Date();
-  db.transaction((tx) => {
-    const updated = tx
+  await db.transaction(async (tx) => {
+    const updated = await tx
       .update(storeProducts)
       .set({
         stockState: data.stockState,
@@ -519,23 +506,20 @@ export async function quickUpdateStockAction(formData: FormData) {
           eq(storeProducts.stockState, row.stockState),
         ),
       )
-      .returning({ id: storeProducts.id })
-      .get();
+      .returning({ id: storeProducts.id });
 
-    if (!updated) return;
+    if (updated.length === 0) return;
 
-    tx.insert(inventoryEvents)
-      .values({
-        storeProductId: row.id,
-        oldState: row.stockState,
-        newState: data.stockState,
-        oldQty: row.qtyEstimate,
-        newQty: data.qty,
-        source: "admin",
-        note: "Quick inventory adjustment",
-        actor: session.name,
-      })
-      .run();
+    await tx.insert(inventoryEvents).values({
+      storeProductId: row.id,
+      oldState: row.stockState,
+      newState: data.stockState,
+      oldQty: row.qtyEstimate,
+      newQty: data.qty,
+      source: "admin",
+      note: "Quick inventory adjustment",
+      actor: session.name,
+    });
   });
 
   revalidatePath("/admin/inventory");
@@ -626,12 +610,12 @@ export async function updateStaffRoleAction(formData: FormData) {
     if (Number(owners?.count ?? 0) <= 1) return;
   }
 
-  db.transaction((tx) => {
-    tx.update(staff).set({ role }).where(eq(staff.id, staffId)).run();
-    tx.update(authAccounts)
+  await db.transaction(async (tx) => {
+    await tx.update(staff).set({ role }).where(eq(staff.id, staffId));
+    await tx
+      .update(authAccounts)
       .set({ role })
-      .where(eq(authAccounts.staffId, staffId))
-      .run();
+      .where(eq(authAccounts.staffId, staffId));
   });
 
   revalidatePath("/admin/team");
@@ -770,8 +754,9 @@ export async function recordAuditItemAction(formData: FormData) {
         : item.expectedState;
 
   const now = new Date();
-  db.transaction((tx) => {
-    tx.update(stockAuditItems)
+  await db.transaction(async (tx) => {
+    await tx
+      .update(stockAuditItems)
       .set({
         observedState,
         isCorrect: verdict === "correct",
@@ -784,13 +769,12 @@ export async function recordAuditItemAction(formData: FormData) {
           eq(stockAuditItems.id, item.id),
           eq(stockAuditItems.auditId, audit.id),
         ),
-      )
-      .run();
+      );
 
-    const stats = tx
+    const [stats] = await tx
       .select({
         checked: sql<number>`count(*)`,
-        correct: sql<number>`sum(case when is_correct = 1 then 1 else 0 end)`,
+        correct: sql<number>`sum(case when is_correct then 1 else 0 end)`,
       })
       .from(stockAuditItems)
       .where(
@@ -798,21 +782,20 @@ export async function recordAuditItemAction(formData: FormData) {
           eq(stockAuditItems.auditId, audit.id),
           sql`${stockAuditItems.isCorrect} is not null`,
         ),
-      )
-      .get();
+      );
 
     const checkedCount = Number(stats?.checked ?? 0);
     const correctCount = Number(stats?.correct ?? 0);
 
-    tx.update(stockAudits)
+    await tx
+      .update(stockAudits)
       .set({
         checkedCount,
         correctCount,
         status: checkedCount >= audit.sampleSize ? "completed" : "open",
         completedAt: checkedCount >= audit.sampleSize ? now : null,
       })
-      .where(eq(stockAudits.id, audit.id))
-      .run();
+      .where(eq(stockAudits.id, audit.id));
   });
 
   revalidatePath(`/admin/audits/${audit.id}`);
@@ -921,8 +904,9 @@ export async function importInventoryAction(
       continue;
     }
 
-    db.transaction((tx) => {
-      tx.update(storeProducts)
+    await db.transaction(async (tx) => {
+      await tx
+        .update(storeProducts)
         .set({
           stockState: state as StockState,
           qtyEstimate: qty,
@@ -938,21 +922,18 @@ export async function importInventoryAction(
             eq(storeProducts.id, target.id),
             eq(storeProducts.storeId, session.storeId),
           ),
-        )
-        .run();
+        );
 
-      tx.insert(inventoryEvents)
-        .values({
-          storeProductId: target.id,
-          oldState: target.stockState,
-          newState: state as StockState,
-          oldQty: target.qtyEstimate,
-          newQty: qty,
-          source: "csv",
-          note: "CSV inventory import",
-          actor: session.name,
-        })
-        .run();
+      await tx.insert(inventoryEvents).values({
+        storeProductId: target.id,
+        oldState: target.stockState,
+        newState: state as StockState,
+        oldQty: target.qtyEstimate,
+        newQty: qty,
+        source: "csv",
+        note: "CSV inventory import",
+        actor: session.name,
+      });
     });
     updated += 1;
   }

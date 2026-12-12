@@ -10,10 +10,9 @@ import {
   ShoppingBasket,
 } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { QrCode } from "@/components/qr-code";
+import { Barcode } from "@/components/barcode";
 import { getOrder, getStore } from "@/db/queries";
 import type { OrderStatus } from "@/db/schema";
-import { pickupPayload } from "@/lib/qr";
 import { formatDate, formatINR, formatTime, pluralize } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -281,17 +280,22 @@ export default async function OrderPage({
             <p className="mt-2 font-mono text-3xl font-bold tracking-[0.16em] text-lime">
               {order.publicId}
             </p>
-            <div className="mx-auto mt-4 w-40 rounded-2xl bg-cream p-2">
-              <QrCode
-                value={pickupPayload(order.publicId)}
-                size={160}
-                label={`Pickup QR code for order ${order.publicId}`}
-                className="[&_svg]:h-auto [&_svg]:w-full"
+            <div className="mt-4 w-full max-w-[210px]">
+              <Barcode
+                value={order.publicId}
+                width={1.6}
+                height={52}
+                displayValue={false}
+                lineColor="#d9f99d"
+                className="h-auto w-full"
               />
+              <p className="mt-1.5 text-center font-mono text-[10px] tracking-[0.22em] text-lime/60">
+                {order.publicId}
+              </p>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-cream/60">
-              Show this QR at the counter. Staff scan it to verify the order,
-              record payment, and complete the handover.
+              Show this barcode at the counter. Staff scan it to verify the
+              order, record payment, and complete the handover.
             </p>
           </div>
 

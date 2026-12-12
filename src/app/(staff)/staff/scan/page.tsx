@@ -46,9 +46,9 @@ export default async function StaffScanPage() {
             One scanner. Every code.
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-            Verify pickup QRs, jump to aisle shelf walks, and identify products
-            by EAN-13, EAN-8 or UPC barcode. Payment and handover are separate,
-            server-validated steps.
+            Verify pickup barcodes, jump to aisle shelf walks, and identify
+            products by EAN-13, EAN-8 or UPC barcode. Payment and handover are
+            separate, server-validated steps.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

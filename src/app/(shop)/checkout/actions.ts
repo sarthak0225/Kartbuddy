@@ -95,9 +95,9 @@ export async function placeOrder(
      * state, archive flag or price changed between the shopper's add-to-cart
      * and checkout is rejected rather than silently ordered.
      */
-    const placed = db.transaction((tx) => {
+    const placed = await db.transaction(async (tx) => {
       const ids = [...quantities.keys()];
-      const rows = tx
+      const rows = await tx
         .select({
           id: storeProducts.id,
           pricePaise: storeProducts.pricePaise,
@@ -114,8 +114,7 @@ export async function placeOrder(
             eq(storeProducts.storeId, store.id),
             inArray(storeProducts.id, ids),
           ),
-        )
-        .all();
+        );
 
       if (rows.length !== ids.length) {
         throw new OrderValidationError(
@@ -158,12 +157,11 @@ export async function placeOrder(
       let publicId = "";
       for (let attempt = 0; attempt < 6; attempt += 1) {
         const candidate = publicOrderId();
-        const existing = tx
+        const [existing] = await tx
           .select({ id: orders.id })
           .from(orders)
           .where(eq(orders.publicId, candidate))
-          .limit(1)
-          .get();
+          .limit(1);
         if (!existing) {
           publicId = candidate;
           break;
@@ -174,7 +172,7 @@ export async function placeOrder(
         throw new Error("Could not generate a unique order ID");
       }
 
-      const order = tx
+      const [order] = await tx
         .insert(orders)
         .values({
           publicId,
@@ -189,26 +187,21 @@ export async function placeOrder(
           feePaise: 0,
           totalPaise: subtotal,
         })
-        .returning()
-        .get();
+        .returning();
 
-      tx.insert(orderItems)
-        .values(
-          lineItems.map((item) => ({
-            orderId: order.id,
-            ...item,
-          })),
-        )
-        .run();
-
-      tx.insert(orderEvents)
-        .values({
+      await tx.insert(orderItems).values(
+        lineItems.map((item) => ({
           orderId: order.id,
-          status: "placed",
-          note: "Pickup order placed from the storefront",
-          actor: "Customer",
-        })
-        .run();
+          ...item,
+        })),
+      );
+
+      await tx.insert(orderEvents).values({
+        orderId: order.id,
+        status: "placed",
+        note: "Pickup order placed from the storefront",
+        actor: "Customer",
+      });
 
       return { publicId };
     });

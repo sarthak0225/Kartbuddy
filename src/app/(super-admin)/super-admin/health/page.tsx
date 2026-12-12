@@ -29,7 +29,7 @@ export default async function SuperAdminHealthPage() {
   let dbOk = true;
   let dbLatency = 0;
   try {
-    await db.get(sql`select 1`);
+    await db.execute(sql`select 1`);
     dbLatency = Date.now() - started;
   } catch {
     dbOk = false;
@@ -108,8 +108,8 @@ export default async function SuperAdminHealthPage() {
             ))}
           </div>
           <div className="border-t border-line/70 px-5 py-3 text-[10px] leading-relaxed text-muted">
-            SQLite with whole-database backups. Row counts are read live on each
-            request; no analytics warehouse is connected in the pilot.
+            Supabase Postgres with managed backups. Row counts are read live on
+            each request; no analytics warehouse is connected in the pilot.
           </div>
         </SectionCard>
 
@@ -150,8 +150,8 @@ export default async function SuperAdminHealthPage() {
               ok: dbOk,
               title: "Database",
               detail: dbOk
-                ? `SQLite responds in ${dbLatency} ms. Writes are serialized by the runtime.`
-                : "Database probe failed. Check file permissions and the server process.",
+                ? `Postgres responds in ${dbLatency} ms over the pooled connection.`
+                : "Database probe failed. Check DATABASE_URL and the Supabase project status.",
             },
             {
               ok: true,
@@ -174,7 +174,7 @@ export default async function SuperAdminHealthPage() {
               ok: false,
               title: "Outbound email / SMS",
               detail:
-                "Not integrated in the pilot. Login is PIN-based, pickup QR is browser-displayed, and support is in-app.",
+                "Not integrated in the pilot. Login is PIN-based, pickup barcode is browser-displayed, and support is in-app.",
             },
             {
               ok: false,

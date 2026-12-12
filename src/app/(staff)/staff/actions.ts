@@ -1,7 +1,5 @@
 "use server";
 
-import fs from "node:fs/promises";
-import path from "node:path";
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -22,6 +20,7 @@ import {
 } from "@/lib/auth/roles";
 import { requireStoreRole } from "@/lib/auth/session";
 import { nextOrderStatus } from "@/lib/order-status";
+import { uploadShelfPhoto } from "@/lib/storage";
 
 const stockStates: StockState[] = ["in", "low", "out"];
 
@@ -51,8 +50,9 @@ export async function updateStockAction(formData: FormData) {
         ? Math.max(1, Math.min(row.lowThreshold, 3))
         : Math.max(row.qtyEstimate, 12);
 
-  db.transaction((tx) => {
-    tx.update(storeProducts)
+  await db.transaction(async (tx) => {
+    await tx
+      .update(storeProducts)
       .set({
         stockState: requested,
         qtyEstimate: qty,
@@ -65,21 +65,18 @@ export async function updateStockAction(formData: FormData) {
           eq(storeProducts.id, row.id),
           eq(storeProducts.storeId, session.storeId),
         ),
-      )
-      .run();
+      );
 
-    tx.insert(inventoryEvents)
-      .values({
-        storeProductId: row.id,
-        oldState: row.stockState,
-        newState: requested,
-        oldQty: row.qtyEstimate,
-        newQty: qty,
-        source: "staff",
-        note: "Quick shelf update",
-        actor: session.name,
-      })
-      .run();
+    await tx.insert(inventoryEvents).values({
+      storeProductId: row.id,
+      oldState: row.stockState,
+      newState: requested,
+      oldQty: row.qtyEstimate,
+      newQty: qty,
+      source: "staff",
+      note: "Quick shelf update",
+      actor: session.name,
+    });
   });
 
   revalidatePath("/staff");
@@ -108,44 +105,27 @@ export async function logShelfWalkAction(formData: FormData) {
   let photoUrl: string | null = null;
   const photo = formData.get("photo");
   if (photo instanceof File && photo.size > 0) {
-    const extensionByType: Record<string, string> = {
-      "image/jpeg": "jpg",
-      "image/png": "png",
-      "image/webp": "webp",
-    };
-    const extension = extensionByType[photo.type];
-    if (extension && photo.size <= 8 * 1024 * 1024) {
-      const uploadDir = path.join(process.cwd(), "data", "uploads");
-      await fs.mkdir(uploadDir, { recursive: true });
-      const filename = `${Date.now()}-${crypto.randomUUID()}.${extension}`;
-      await fs.writeFile(
-        path.join(uploadDir, filename),
-        Buffer.from(await photo.arrayBuffer()),
-      );
-      photoUrl = `/api/uploads/${filename}`;
-    }
+    photoUrl = await uploadShelfPhoto(photo);
   }
 
-  db.transaction((tx) => {
-    tx.insert(freshnessWalks)
-      .values({
-        storeId: session.storeId,
-        categoryId: category.id,
-        photoUrl,
-        note: note || null,
-        checkedBy: session.name,
-        checkedAt: now,
-      })
-      .run();
+  await db.transaction(async (tx) => {
+    await tx.insert(freshnessWalks).values({
+      storeId: session.storeId,
+      categoryId: category.id,
+      photoUrl,
+      note: note || null,
+      checkedBy: session.name,
+      checkedAt: now,
+    });
 
-    const categoryProducts = tx
+    const categoryProducts = await tx
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.categoryId, category.id))
-      .all();
+      .where(eq(products.categoryId, category.id));
 
     if (categoryProducts.length > 0) {
-      tx.update(storeProducts)
+      await tx
+        .update(storeProducts)
         .set({
           lastVerifiedAt: now,
           lastVerifiedBy: session.name,
@@ -159,8 +139,7 @@ export async function logShelfWalkAction(formData: FormData) {
               categoryProducts.map((product) => product.id),
             ),
           ),
-        )
-        .run();
+        );
     }
   });
 
@@ -203,13 +182,13 @@ export async function advanceOrderAction(formData: FormData) {
 
   const now = new Date();
 
-  db.transaction((tx) => {
-    tx.update(orders)
+  await db.transaction(async (tx) => {
+    await tx
+      .update(orders)
       .set({ status: next, updatedAt: now })
       .where(
         and(eq(orders.id, order.id), eq(orders.storeId, session.storeId)),
-      )
-      .run();
+      );
 
     const notes: Record<string, string> = {
       accepted: "Order accepted by the store",
@@ -219,15 +198,13 @@ export async function advanceOrderAction(formData: FormData) {
       cancelled: "Order cancelled by the store",
     };
 
-    tx.insert(orderEvents)
-      .values({
-        orderId: order.id,
-        status: next,
-        note: notes[next] ?? null,
-        actor: session.name,
-        createdAt: now,
-      })
-      .run();
+    await tx.insert(orderEvents).values({
+      orderId: order.id,
+      status: next,
+      note: notes[next] ?? null,
+      actor: session.name,
+      createdAt: now,
+    });
   });
 
   revalidatePath("/staff");

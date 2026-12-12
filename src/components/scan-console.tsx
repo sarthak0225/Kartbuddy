@@ -102,7 +102,8 @@ export function ScanConsole({
 
   async function startCamera() {
     if (cameraState === "starting" || cameraState === "scanning") return;
-    if (!navigator.mediaDevices?.getUserMedia) {
+    const video = videoRef.current;
+    if (!navigator.mediaDevices?.getUserMedia || !video) {
       setCameraState("error");
       setCameraError(
         "This browser can't access a camera. Use the manual code field below.",
@@ -114,29 +115,91 @@ export function ScanConsole({
     setCameraError(null);
     setResult(null);
 
+    let stream: MediaStream | null = null;
+
     try {
       const { BrowserMultiFormatReader } = await import("@zxing/browser");
       const reader = new BrowserMultiFormatReader(undefined, {
         delayBetweenScanAttempts: 180,
       });
-      const controls = await reader.decodeFromConstraints(
-        {
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-          audio: false,
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
         },
-        videoRef.current ?? undefined,
-        (scanResult) => {
-          if (!scanResult) return;
-          void processCode(scanResult.getText());
-        },
-      );
-      controlsRef.current = controls;
+        audio: false,
+      });
+      video.srcObject = stream;
+      await video.play();
+
+      const canvas = document.createElement("canvas");
+      let stopped = false;
+      let decoding = false;
+      let interval: ReturnType<typeof setInterval> | undefined;
+
+      const stop = () => {
+        if (stopped) return;
+        stopped = true;
+        if (interval) clearInterval(interval);
+        stream?.getTracks().forEach((track) => track.stop());
+        if (videoRef.current) videoRef.current.srcObject = null;
+      };
+
+      const tick = async () => {
+        if (stopped || decoding || video.readyState < 2) return;
+        if (!video.videoWidth || !video.videoHeight) return;
+
+        decoding = true;
+        try {
+          const scale = Math.min(1, 800 / video.videoWidth);
+          canvas.width = Math.round(video.videoWidth * scale);
+          canvas.height = Math.round(video.videoHeight * scale);
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          if (!context) return;
+
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          let text: string | null = null;
+          try {
+            text = (await reader.decodeFromCanvas(canvas)).getText();
+          } catch {
+            // Pickup barcodes are light-on-dark; retry the inverted frame.
+            const frame = context.getImageData(
+              0,
+              0,
+              canvas.width,
+              canvas.height,
+            );
+            for (let index = 0; index < frame.data.length; index += 4) {
+              frame.data[index] = 255 - frame.data[index];
+              frame.data[index + 1] = 255 - frame.data[index + 1];
+              frame.data[index + 2] = 255 - frame.data[index + 2];
+            }
+            context.putImageData(frame, 0, 0);
+            try {
+              text = (await reader.decodeFromCanvas(canvas)).getText();
+            } catch {
+              text = null;
+            }
+          }
+
+          if (text) {
+            stop();
+            void processCode(text);
+          }
+        } finally {
+          decoding = false;
+        }
+      };
+
+      interval = setInterval(() => {
+        void tick().catch(() => undefined);
+      }, 200);
+      controlsRef.current = { stop };
       setCameraState("scanning");
     } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop());
+      if (videoRef.current) videoRef.current.srcObject = null;
       const name =
         error instanceof DOMException || error instanceof Error
           ? error.name
@@ -217,7 +280,7 @@ export function ScanConsole({
                 </p>
                 <p className="mt-1 max-w-xs text-[11px] leading-relaxed text-cream/50">
                   {cameraError ??
-                    "Scan pickup QR codes, aisle labels, or product barcodes. Nothing leaves this device until a code is found."}
+                    "Scan pickup barcodes, aisle labels, or product barcodes. Nothing leaves this device until a code is found."}
                 </p>
                 {cameraState !== "starting" ? (
                   <button
@@ -242,6 +305,7 @@ export function ScanConsole({
             <span className="inline-flex items-center gap-1.5">
               <ScanLine className="h-3 w-3 text-lime" /> QR
             </span>
+            <span>CODE128</span>
             <span>EAN-13</span>
             <span>EAN-8</span>
             <span>UPC-A</span>
@@ -328,7 +392,7 @@ export function ScanConsole({
               The scan result lands here.
             </h2>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted">
-              Pickup QRs open the order with separate payment and handover
+              Pickup barcodes open the order with separate payment and handover
               confirmation. Aisle labels jump to the shelf walk. Product
               barcodes open stock controls.
             </p>

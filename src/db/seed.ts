@@ -1,3 +1,4 @@
+import "./load-env";
 import { db } from "./index";
 import {
   authAccounts,
@@ -813,6 +814,15 @@ const productSeed: Record<string, SeedProduct[]> = {
 };
 
 async function main() {
+  const url = process.env.DATABASE_URL ?? "";
+  const isLocal =
+    url.includes("127.0.0.1") || url.includes("localhost") || url.includes("0.0.0.0");
+  if (!isLocal && process.env.KARTBUDDY_SEED_FORCE !== "true") {
+    throw new Error(
+      "Refusing to reset a non-local database. Re-run with KARTBUDDY_SEED_FORCE=true after confirming this is the intended environment.",
+    );
+  }
+
   console.log("Resetting Kartbuddy demo data…");
 
   await db.delete(stockAuditItems);

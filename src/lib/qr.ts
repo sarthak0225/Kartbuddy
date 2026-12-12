@@ -16,6 +16,5 @@ export async function qrSvg(
   });
 }
 
-export const pickupPayload = (publicId: string) => `KB-PICKUP:${publicId}`;
 export const aislePayload = (slug: string) => `KB-AISLE:${slug}`;
 export const productPayload = (barcode: string) => `KB-PRODUCT:${barcode}`;

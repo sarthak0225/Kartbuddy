@@ -1,12 +1,14 @@
 import { relations } from "drizzle-orm";
 import {
+  boolean,
+  doublePrecision,
   index,
   integer,
-  real,
-  sqliteTable,
+  pgTable,
   text,
+  timestamp,
   uniqueIndex,
-} from "drizzle-orm/sqlite-core";
+} from "drizzle-orm/pg-core";
 
 const id = () =>
   text("id")
@@ -14,7 +16,7 @@ const id = () =>
     .$defaultFn(() => crypto.randomUUID());
 
 const createdAt = () =>
-  integer("created_at", { mode: "timestamp_ms" })
+  timestamp("created_at", { withTimezone: true, mode: "date" })
     .notNull()
     .$defaultFn(() => new Date());
 
@@ -41,7 +43,7 @@ export const authRoles = [
 export type AuthRole = (typeof authRoles)[number];
 export type AuthAccountKind = "staff" | "platform" | "customer";
 
-export const orgs = sqliteTable("orgs", {
+export const orgs = pgTable("orgs", {
   id: id(),
   name: text("name").notNull(),
   plan: text("plan").notNull().default("pilot"),
@@ -54,7 +56,7 @@ export const orgs = sqliteTable("orgs", {
   createdAt: createdAt(),
 });
 
-export const stores = sqliteTable(
+export const stores = pgTable(
   "stores",
   {
     id: id(),
@@ -67,23 +69,23 @@ export const stores = sqliteTable(
     locality: text("locality").notNull(),
     city: text("city").notNull(),
     pincode: text("pincode").notNull(),
-    lat: real("lat").notNull().default(12.9352),
-    lng: real("lng").notNull().default(77.6245),
+    lat: doublePrecision("lat").notNull().default(12.9352),
+    lng: doublePrecision("lng").notNull().default(77.6245),
     phone: text("phone").notNull(),
     opensAt: text("opens_at").notNull().default("08:00"),
     closesAt: text("closes_at").notNull().default("22:00"),
-    deliveryRadiusKm: real("delivery_radius_km").notNull().default(4),
-    pickupSlotCapacity: integer("pickup_slot_capacity").notNull().default(6),
-    isActive: integer("is_active", { mode: "boolean" })
+    deliveryRadiusKm: doublePrecision("delivery_radius_km")
       .notNull()
-      .default(true),
+      .default(4),
+    pickupSlotCapacity: integer("pickup_slot_capacity").notNull().default(6),
+    isActive: boolean("is_active").notNull().default(true),
     suspendedReason: text("suspended_reason"),
     createdAt: createdAt(),
   },
   (table) => [uniqueIndex("stores_slug_idx").on(table.slug)],
 );
 
-export const staff = sqliteTable(
+export const staff = pgTable(
   "staff",
   {
     id: id(),
@@ -98,7 +100,7 @@ export const staff = sqliteTable(
   (table) => [index("staff_store_idx").on(table.storeId)],
 );
 
-export const authAccounts = sqliteTable(
+export const authAccounts = pgTable(
   "auth_accounts",
   {
     id: id(),
@@ -115,10 +117,11 @@ export const authAccounts = sqliteTable(
     phone: text("phone"),
     role: text("role").$type<AuthRole>().notNull(),
     pinHash: text("pin_hash"),
-    isActive: integer("is_active", { mode: "boolean" })
-      .notNull()
-      .default(true),
-    lastLoginAt: integer("last_login_at", { mode: "timestamp_ms" }),
+    isActive: boolean("is_active").notNull().default(true),
+    lastLoginAt: timestamp("last_login_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     createdAt: createdAt(),
   },
   (table) => [
@@ -128,7 +131,7 @@ export const authAccounts = sqliteTable(
   ],
 );
 
-export const authSessions = sqliteTable(
+export const authSessions = pgTable(
   "auth_sessions",
   {
     id: id(),
@@ -136,8 +139,14 @@ export const authSessions = sqliteTable(
     accountId: text("account_id")
       .notNull()
       .references(() => authAccounts.id, { onDelete: "cascade" }),
-    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
-    lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" })
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
+    lastSeenAt: timestamp("last_seen_at", {
+      withTimezone: true,
+      mode: "date",
+    })
       .notNull()
       .$defaultFn(() => new Date()),
     ip: text("ip"),
@@ -151,7 +160,7 @@ export const authSessions = sqliteTable(
   ],
 );
 
-export const authEvents = sqliteTable(
+export const authEvents = pgTable(
   "auth_events",
   {
     id: id(),
@@ -171,7 +180,7 @@ export const authEvents = sqliteTable(
   ],
 );
 
-export const categories = sqliteTable(
+export const categories = pgTable(
   "categories",
   {
     id: id(),
@@ -180,15 +189,13 @@ export const categories = sqliteTable(
     emoji: text("emoji").notNull(),
     tint: text("tint").notNull().default("green"),
     sortOrder: integer("sort_order").notNull().default(0),
-    isFresh: integer("is_fresh", { mode: "boolean" })
-      .notNull()
-      .default(false),
+    isFresh: boolean("is_fresh").notNull().default(false),
     ttlHours: integer("ttl_hours").notNull().default(48),
   },
   (table) => [uniqueIndex("categories_slug_idx").on(table.slug)],
 );
 
-export const products = sqliteTable(
+export const products = pgTable(
   "products",
   {
     id: id(),
@@ -212,7 +219,7 @@ export const products = sqliteTable(
   ],
 );
 
-export const storeProducts = sqliteTable(
+export const storeProducts = pgTable(
   "store_products",
   {
     id: id(),
@@ -229,13 +236,14 @@ export const storeProducts = sqliteTable(
     lowThreshold: integer("low_threshold").notNull().default(3),
     aisle: text("aisle").notNull().default("A1"),
     shelf: text("shelf").notNull().default("1"),
-    lastVerifiedAt: integer("last_verified_at", { mode: "timestamp_ms" }),
+    lastVerifiedAt: timestamp("last_verified_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     lastVerifiedBy: text("last_verified_by"),
     inventorySource: text("inventory_source").notNull().default("manual"),
-    isArchived: integer("is_archived", { mode: "boolean" })
-      .notNull()
-      .default(false),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+    isArchived: boolean("is_archived").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .notNull()
       .$defaultFn(() => new Date()),
   },
@@ -248,7 +256,7 @@ export const storeProducts = sqliteTable(
   ],
 );
 
-export const inventoryEvents = sqliteTable(
+export const inventoryEvents = pgTable(
   "inventory_events",
   {
     id: id(),
@@ -267,7 +275,7 @@ export const inventoryEvents = sqliteTable(
   (table) => [index("inventory_events_item_idx").on(table.storeProductId)],
 );
 
-export const freshnessWalks = sqliteTable(
+export const freshnessWalks = pgTable(
   "freshness_walks",
   {
     id: id(),
@@ -280,7 +288,10 @@ export const freshnessWalks = sqliteTable(
     photoUrl: text("photo_url"),
     note: text("note"),
     checkedBy: text("checked_by").notNull().default("Store team"),
-    checkedAt: integer("checked_at", { mode: "timestamp_ms" })
+    checkedAt: timestamp("checked_at", {
+      withTimezone: true,
+      mode: "date",
+    })
       .notNull()
       .$defaultFn(() => new Date()),
     createdAt: createdAt(),
@@ -291,7 +302,7 @@ export const freshnessWalks = sqliteTable(
   ],
 );
 
-export const batches = sqliteTable(
+export const batches = pgTable(
   "batches",
   {
     id: id(),
@@ -299,8 +310,11 @@ export const batches = sqliteTable(
       .notNull()
       .references(() => storeProducts.id, { onDelete: "cascade" }),
     qty: integer("qty").notNull().default(0),
-    receivedAt: integer("received_at", { mode: "timestamp_ms" }).notNull(),
-    expiryAt: integer("expiry_at", { mode: "timestamp_ms" }),
+    receivedAt: timestamp("received_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
+    expiryAt: timestamp("expiry_at", { withTimezone: true, mode: "date" }),
     condition: text("condition").notNull().default("fresh"),
     ripeness: text("ripeness"),
     photoUrl: text("photo_url"),
@@ -310,7 +324,7 @@ export const batches = sqliteTable(
   (table) => [index("batches_item_idx").on(table.storeProductId)],
 );
 
-export const orders = sqliteTable(
+export const orders = pgTable(
   "orders",
   {
     id: id(),
@@ -328,15 +342,19 @@ export const orders = sqliteTable(
     feePaise: integer("fee_paise").notNull().default(0),
     totalPaise: integer("total_paise").notNull().default(0),
     paymentStatus: text("payment_status").notNull().default("pending"),
-    paymentConfirmedAt: integer("payment_confirmed_at", {
-      mode: "timestamp_ms",
+    paymentConfirmedAt: timestamp("payment_confirmed_at", {
+      withTimezone: true,
+      mode: "date",
     }),
     paymentConfirmedBy: text("payment_confirmed_by"),
-    pickedUpAt: integer("picked_up_at", { mode: "timestamp_ms" }),
+    pickedUpAt: timestamp("picked_up_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     pickedUpBy: text("picked_up_by"),
     cancelReason: text("cancel_reason"),
     createdAt: createdAt(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .notNull()
       .$defaultFn(() => new Date()),
   },
@@ -346,7 +364,7 @@ export const orders = sqliteTable(
   ],
 );
 
-export const orderItems = sqliteTable(
+export const orderItems = pgTable(
   "order_items",
   {
     id: id(),
@@ -367,7 +385,7 @@ export const orderItems = sqliteTable(
   (table) => [index("order_items_order_idx").on(table.orderId)],
 );
 
-export const orderEvents = sqliteTable(
+export const orderEvents = pgTable(
   "order_events",
   {
     id: id(),
@@ -382,7 +400,7 @@ export const orderEvents = sqliteTable(
   (table) => [index("order_events_order_idx").on(table.orderId)],
 );
 
-export const stockAudits = sqliteTable(
+export const stockAudits = pgTable(
   "stock_audits",
   {
     id: id(),
@@ -396,12 +414,15 @@ export const stockAudits = sqliteTable(
     correctCount: integer("correct_count").notNull().default(0),
     createdBy: text("created_by").notNull(),
     createdAt: createdAt(),
-    completedAt: integer("completed_at", { mode: "timestamp_ms" }),
+    completedAt: timestamp("completed_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
   },
   (table) => [index("stock_audits_store_idx").on(table.storeId)],
 );
 
-export const stockAuditItems = sqliteTable(
+export const stockAuditItems = pgTable(
   "stock_audit_items",
   {
     id: id(),
@@ -413,15 +434,18 @@ export const stockAuditItems = sqliteTable(
       .references(() => storeProducts.id, { onDelete: "cascade" }),
     expectedState: text("expected_state").notNull(),
     observedState: text("observed_state"),
-    isCorrect: integer("is_correct", { mode: "boolean" }),
+    isCorrect: boolean("is_correct"),
     note: text("note"),
     checkedBy: text("checked_by"),
-    checkedAt: integer("checked_at", { mode: "timestamp_ms" }),
+    checkedAt: timestamp("checked_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
   },
   (table) => [index("stock_audit_items_audit_idx").on(table.auditId)],
 );
 
-export const supportRequests = sqliteTable(
+export const supportRequests = pgTable(
   "support_requests",
   {
     id: id(),
@@ -437,7 +461,7 @@ export const supportRequests = sqliteTable(
     status: text("status").notNull().default("open"),
     createdBy: text("created_by").notNull(),
     createdAt: createdAt(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .notNull()
       .$defaultFn(() => new Date()),
   },
@@ -446,7 +470,6 @@ export const supportRequests = sqliteTable(
     index("support_requests_status_idx").on(table.status),
   ],
 );
-
 
 export const staffRelations = relations(staff, ({ one }) => ({
   store: one(stores, { fields: [staff.storeId], references: [stores.id] }),

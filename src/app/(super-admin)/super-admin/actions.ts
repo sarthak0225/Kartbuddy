@@ -189,20 +189,19 @@ export async function createBranchAction(
 
   let storeId = "";
   try {
-    db.transaction((tx) => {
+    await db.transaction(async (tx) => {
       let slug = baseSlug;
       for (let attempt = 1; attempt <= 20; attempt += 1) {
-        const existing = tx
+        const [existing] = await tx
           .select({ id: stores.id })
           .from(stores)
           .where(eq(stores.slug, slug))
-          .limit(1)
-          .get();
+          .limit(1);
         if (!existing) break;
         slug = `${baseSlug}-${attempt + 1}`;
       }
 
-      const store = tx
+      const [store] = await tx
         .insert(stores)
         .values({
           orgId: org.id,
@@ -217,8 +216,7 @@ export async function createBranchAction(
           closesAt: parsed.data.closesAt,
           pickupSlotCapacity: parsed.data.pickupSlotCapacity,
         })
-        .returning()
-        .get();
+        .returning();
       storeId = store.id;
     });
   } catch (error) {
@@ -275,23 +273,22 @@ export async function updateStoreStatusAction(formData: FormData) {
     ? null
     : parsed.data.reason || "Suspended by the Kartbuddy platform team";
 
-  db.transaction((tx) => {
-    tx.update(stores)
+  await db.transaction(async (tx) => {
+    await tx
+      .update(stores)
       .set({ isActive: active, suspendedReason: reason })
-      .where(eq(stores.id, store.id))
-      .run();
+      .where(eq(stores.id, store.id));
 
     if (!active) {
-      const accounts = tx
+      const accounts = await tx
         .select({ id: authAccounts.id })
         .from(authAccounts)
-        .where(eq(authAccounts.storeId, store.id))
-        .all();
+        .where(eq(authAccounts.storeId, store.id));
       const ids = accounts.map((row) => row.id);
       if (ids.length > 0) {
-        tx.delete(authSessions)
-          .where(inArray(authSessions.accountId, ids))
-          .run();
+        await tx
+          .delete(authSessions)
+          .where(inArray(authSessions.accountId, ids));
       }
     }
   });

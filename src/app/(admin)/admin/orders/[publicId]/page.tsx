@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   ArrowUpRight,
+  Barcode as BarcodeIcon,
   CheckCircle2,
   CreditCard,
   Phone,
-  QrCode as QrCodeIcon,
   ScanLine,
   ShieldCheck,
   StickyNote,
@@ -20,8 +20,8 @@ import {
   StatusPill,
 } from "@/components/admin/admin-ui";
 import { ConfirmSubmit, SubmitButton } from "@/components/admin/submit-buttons";
+import { Barcode } from "@/components/barcode";
 import { OrderStatusChip } from "@/components/order-status-chip";
-import { QrCode } from "@/components/qr-code";
 import {
   advanceOrderFromAdminAction,
   cancelOrderAction,
@@ -35,7 +35,6 @@ import {
   orderStatusLabel,
   pickupStatusSteps,
 } from "@/lib/order-status";
-import { pickupPayload } from "@/lib/qr";
 import { formatINR, formatTime, timeAgo } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -298,18 +297,14 @@ export default async function AdminOrderDetailPage({
           </SectionCard>
 
           {order.status === "ready" || order.paymentStatus === "paid" ? (
-            <SectionCard title="Pickup QR">
+            <SectionCard title="Pickup barcode">
               <div className="px-5 py-4 text-center">
-                <div className="mx-auto w-36 rounded-2xl bg-paper p-2">
-                  <QrCode
-                    value={pickupPayload(order.publicId)}
-                    size={140}
-                    label={`Pickup QR for ${order.publicId}`}
-                    className="[&_svg]:h-auto [&_svg]:w-full"
-                  />
+                <div className="mx-auto w-full max-w-[280px] rounded-2xl bg-paper p-2.5">
+                  <Barcode value={order.publicId} className="h-auto w-full" />
                 </div>
                 <p className="mt-2 flex items-center justify-center gap-1.5 text-[10px] text-muted">
-                  <QrCodeIcon className="h-3 w-3" /> Scan at the counter to verify
+                  <BarcodeIcon className="h-3 w-3" /> Scan at the counter to
+                  verify
                 </p>
               </div>
             </SectionCard>

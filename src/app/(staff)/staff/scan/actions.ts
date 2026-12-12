@@ -180,7 +180,7 @@ export async function lookupScanAction(raw: string): Promise<ScanResult> {
     return {
       ok: false,
       error:
-        "Unrecognised code. Use a pickup QR, shelf label, or product barcode.",
+        "Unrecognised code. Use a pickup barcode, shelf label, or product barcode.",
     };
   }
 
@@ -267,8 +267,8 @@ export async function confirmPaymentAction(
   }
 
   const now = new Date();
-  const updated = db.transaction((tx) => {
-    const row = tx
+  const updated = await db.transaction(async (tx) => {
+    const rows = await tx
       .update(orders)
       .set({
         paymentStatus: "paid",
@@ -284,20 +284,17 @@ export async function confirmPaymentAction(
           eq(orders.status, "ready"),
         ),
       )
-      .returning({ id: orders.id })
-      .get();
+      .returning({ id: orders.id });
 
-    if (!row) return false;
+    if (rows.length === 0) return false;
 
-    tx.insert(orderEvents)
-      .values({
-        orderId: order.id,
-        status: "ready",
-        note: `Payment received at counter (${method.toUpperCase()})`,
-        actor: session.name,
-        createdAt: now,
-      })
-      .run();
+    await tx.insert(orderEvents).values({
+      orderId: order.id,
+      status: "ready",
+      note: `Payment received at counter (${method.toUpperCase()})`,
+      actor: session.name,
+      createdAt: now,
+    });
 
     return true;
   });
@@ -377,8 +374,8 @@ export async function confirmPickupAction(
   }
 
   const now = new Date();
-  const updated = db.transaction((tx) => {
-    const row = tx
+  const updated = await db.transaction(async (tx) => {
+    const rows = await tx
       .update(orders)
       .set({
         status: "completed",
@@ -395,20 +392,17 @@ export async function confirmPickupAction(
           isNull(orders.pickedUpAt),
         ),
       )
-      .returning({ id: orders.id })
-      .get();
+      .returning({ id: orders.id });
 
-    if (!row) return false;
+    if (rows.length === 0) return false;
 
-    tx.insert(orderEvents)
-      .values({
-        orderId: order.id,
-        status: "completed",
-        note: `Pickup verified and completed by ${session.name}`,
-        actor: session.name,
-        createdAt: now,
-      })
-      .run();
+    await tx.insert(orderEvents).values({
+      orderId: order.id,
+      status: "completed",
+      note: `Pickup verified and completed by ${session.name}`,
+      actor: session.name,
+      createdAt: now,
+    });
 
     return true;
   });
