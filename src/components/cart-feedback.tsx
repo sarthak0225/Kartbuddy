@@ -31,7 +31,7 @@ export function CartFeedback() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-3 bottom-24 z-[70] flex justify-center sm:bottom-6"
+      className="pointer-events-none fixed inset-x-3 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] z-[70] flex justify-center sm:bottom-6"
       role="status"
       aria-live="polite"
     >

@@ -169,7 +169,14 @@ Rules that the code depends on:
   Orders, Admin). Targets are at least 48×48px (`min-touch`). Desktop keeps the
   top/side navigation.
 - Bottom bars use `pb-safe` / `pb-nav` utilities and `viewportFit: "cover"` so
-  they clear the iOS home indicator. The basket bar sits above the shop nav.
+  they clear the iOS home indicator. The basket bar sits above the shop nav
+  (`bottom-[calc(3.75rem+env(safe-area-inset-bottom))]`). Leave room below page
+  content (`pb-[calc(8rem+env(safe-area-inset-bottom))]` on the shop layout) and
+  keep toasts above the bar, or they swallow taps meant for buttons underneath.
+- Scanner speed rules (`scan-console.tsx`): prefer the native `BarcodeDetector`
+  when present, keep ZXing format hints narrow, decode 720px frames every 120ms,
+  and try an inverted frame only every fourth attempt. Scanning runs in a paused
+  loop that keeps the camera stream open, so the next scan starts at once.
 - Admin keeps full tables and controls at `md:` and up. Below `md:` the orders,
   catalogue and inventory pages render tappable summary cards instead of wide
   tables. Do not put desktop tables back on small screens.

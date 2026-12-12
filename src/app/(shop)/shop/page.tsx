@@ -32,7 +32,7 @@ export default async function ShopPage({
 }: {
   searchParams: Promise<ShopSearchParams>;
 }) {
-  const store = await getStore();
+  const [store, params] = await Promise.all([getStore(), searchParams]);
   if (!store) {
     return (
       <div className="mx-auto max-w-xl px-6 py-24 text-center">
@@ -45,20 +45,18 @@ export default async function ShopPage({
     );
   }
 
-  const params = await searchParams;
   const q = (params.q ?? "").trim();
   const categorySlug = params.category ?? "all";
   const stock = params.stock ?? "all";
 
-  const [categories, walks] = await Promise.all([
+  // One round trip for the whole page keeps mobile loads quick.
+  const [categories, walks, catalog] = await Promise.all([
     getCategories(store.id),
     getLatestWalks(store.id),
+    getCatalog(store.id, { q: q || undefined, category: categorySlug }),
   ]);
 
-  let items = await getCatalog(store.id, {
-    q: q || undefined,
-    category: categorySlug,
-  });
+  let items = catalog;
 
   items = items.filter((item) => {
     const view = getStockView(item, {

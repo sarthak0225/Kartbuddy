@@ -37,6 +37,11 @@ const initialActionState: ScanActionState = {
 
 type CameraState = "idle" | "starting" | "scanning" | "paused" | "error";
 
+type DetectedCode = { rawValue?: string };
+type DetectorLike = {
+  detect: (source: CanvasImageSource) => Promise<DetectedCode[]>;
+};
+
 export function ScanConsole({
   sampleBarcode,
   samplePickup,
@@ -49,7 +54,11 @@ export function ScanConsole({
   canOperateOrders: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const controlsRef = useRef<{ stop: () => void } | null>(null);
+  const controlsRef = useRef<{
+    stop: () => void;
+    pause: () => void;
+    resume: () => void;
+  } | null>(null);
   const busyRef = useRef(false);
   const lastScanRef = useRef<{ text: string; at: number } | null>(null);
   const [cameraState, setCameraState] = useState<CameraState>("idle");
@@ -59,18 +68,15 @@ export function ScanConsole({
   const [looking, setLooking] = useState(false);
 
   useEffect(() => {
+    // Warm the decoder in the background so "Start camera" feels instant.
+    const warm = window.setTimeout(() => {
+      void import("@zxing/browser").catch(() => undefined);
+    }, 800);
     return () => {
+      window.clearTimeout(warm);
       controlsRef.current?.stop();
     };
   }, []);
-
-  async function stopCamera() {
-    controlsRef.current?.stop();
-    controlsRef.current = null;
-    const stream = videoRef.current?.srcObject as MediaStream | null;
-    stream?.getTracks().forEach((track) => track.stop());
-    if (videoRef.current) videoRef.current.srcObject = null;
-  }
 
   async function processCode(raw: string) {
     const text = raw.trim();
@@ -83,8 +89,10 @@ export function ScanConsole({
     lastScanRef.current = { text, at: Date.now() };
     setLooking(true);
     setResult(null);
-    await stopCamera();
+    // Keep the stream open and only pause decoding, so the next scan is quick.
+    controlsRef.current?.pause();
     setCameraState("paused");
+    if (typeof navigator.vibrate === "function") navigator.vibrate(60);
 
     try {
       const response = await lookupScanAction(text);
@@ -102,6 +110,12 @@ export function ScanConsole({
 
   async function startCamera() {
     if (cameraState === "starting" || cameraState === "scanning") return;
+    if (controlsRef.current) {
+      controlsRef.current.resume();
+      setCameraError(null);
+      setCameraState("scanning");
+      return;
+    }
     const video = videoRef.current;
     if (!navigator.mediaDevices?.getUserMedia || !video) {
       setCameraState("error");
@@ -118,10 +132,26 @@ export function ScanConsole({
     let stream: MediaStream | null = null;
 
     try {
-      const { BrowserMultiFormatReader } = await import("@zxing/browser");
-      const reader = new BrowserMultiFormatReader(undefined, {
-        delayBetweenScanAttempts: 180,
+      const [{ BrowserMultiFormatReader }, zxing] = await Promise.all([
+        import("@zxing/browser"),
+        import("@zxing/library"),
+      ]);
+
+      // Restricting the formats is the biggest speed win: the reader stops
+      // probing every barcode type on every frame.
+      const hints = new Map();
+      hints.set(zxing.DecodeHintType.POSSIBLE_FORMATS, [
+        zxing.BarcodeFormat.QR_CODE,
+        zxing.BarcodeFormat.CODE_128,
+        zxing.BarcodeFormat.EAN_13,
+        zxing.BarcodeFormat.EAN_8,
+        zxing.BarcodeFormat.UPC_A,
+        zxing.BarcodeFormat.CODE_39,
+      ]);
+      const reader = new BrowserMultiFormatReader(hints, {
+        delayBetweenScanAttempts: 80,
       });
+
       stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: "environment" },
@@ -133,9 +163,52 @@ export function ScanConsole({
       video.srcObject = stream;
       await video.play();
 
+      // Best effort: keep the lens hunting for focus while the phone moves.
+      const track = stream.getVideoTracks()[0];
+      if (track?.applyConstraints) {
+        void track
+          .applyConstraints({
+            advanced: [
+              { focusMode: "continuous" } as unknown as MediaTrackConstraintSet,
+            ],
+          })
+          .catch(() => undefined);
+      }
+
       const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+
+      // Most Android browsers have the native BarcodeDetector, which decodes
+      // much faster than ZXing. Use it first and keep ZXing as the fallback.
+      const DetectorCtor = (
+        window as unknown as {
+          BarcodeDetector?: new (options?: {
+            formats?: string[];
+          }) => DetectorLike;
+        }
+      ).BarcodeDetector;
+      let nativeDetector: DetectorLike | null = null;
+      if (DetectorCtor) {
+        try {
+          nativeDetector = new DetectorCtor({
+            formats: [
+              "qr_code",
+              "code_128",
+              "ean_13",
+              "ean_8",
+              "upc_a",
+              "code_39",
+            ],
+          });
+        } catch {
+          nativeDetector = null;
+        }
+      }
+
       let stopped = false;
+      let paused = false;
       let decoding = false;
+      let attempt = 0;
       let interval: ReturnType<typeof setInterval> | undefined;
 
       const stop = () => {
@@ -146,24 +219,59 @@ export function ScanConsole({
         if (videoRef.current) videoRef.current.srcObject = null;
       };
 
+      const pause = () => {
+        paused = true;
+      };
+
+      const resume = () => {
+        paused = false;
+        lastScanRef.current = null;
+      };
+
+      const readFrame = async (): Promise<string | null> => {
+        if (!context) return null;
+        const width = video.videoWidth;
+        const height = video.videoHeight;
+        if (!width || !height) return null;
+
+        // A 720px-wide frame is sharp enough for CODE128 and fast on a phone.
+        const scale = Math.min(1, 720 / width);
+        const frameWidth = Math.round(width * scale);
+        const frameHeight = Math.round(height * scale);
+        if (canvas.width !== frameWidth || canvas.height !== frameHeight) {
+          canvas.width = frameWidth;
+          canvas.height = frameHeight;
+        }
+        context.drawImage(video, 0, 0, frameWidth, frameHeight);
+
+        if (nativeDetector) {
+          try {
+            const found = await nativeDetector.detect(canvas);
+            const value = found[0]?.rawValue?.trim();
+            if (value) return value;
+          } catch {
+            // Fall through to ZXing.
+          }
+        }
+
+        try {
+          return reader.decodeFromCanvas(canvas).getText().trim() || null;
+        } catch {
+          return null;
+        }
+      };
+
       const tick = async () => {
-        if (stopped || decoding || video.readyState < 2) return;
-        if (!video.videoWidth || !video.videoHeight) return;
+        if (stopped || paused || decoding || video.readyState < 2) return;
 
         decoding = true;
+        attempt += 1;
         try {
-          const scale = Math.min(1, 800 / video.videoWidth);
-          canvas.width = Math.round(video.videoWidth * scale);
-          canvas.height = Math.round(video.videoHeight * scale);
-          const context = canvas.getContext("2d", { willReadFrequently: true });
-          if (!context) return;
+          let text = await readFrame();
 
-          context.drawImage(video, 0, 0, canvas.width, canvas.height);
-          let text: string | null = null;
-          try {
-            text = (await reader.decodeFromCanvas(canvas)).getText();
-          } catch {
-            // Pickup barcodes are light-on-dark; retry the inverted frame.
+          // Light-on-dark shelf barcodes need an inverted frame. That costs an
+          // extra decode, so only every fourth attempt tries it.
+          if (!text && context && attempt % 4 === 0) {
             const frame = context.getImageData(
               0,
               0,
@@ -177,14 +285,14 @@ export function ScanConsole({
             }
             context.putImageData(frame, 0, 0);
             try {
-              text = (await reader.decodeFromCanvas(canvas)).getText();
+              text = reader.decodeFromCanvas(canvas).getText().trim() || null;
             } catch {
               text = null;
             }
           }
 
           if (text) {
-            stop();
+            pause();
             void processCode(text);
           }
         } finally {
@@ -194,8 +302,8 @@ export function ScanConsole({
 
       interval = setInterval(() => {
         void tick().catch(() => undefined);
-      }, 200);
-      controlsRef.current = { stop };
+      }, 120);
+      controlsRef.current = { stop, pause, resume };
       setCameraState("scanning");
     } catch (error) {
       stream?.getTracks().forEach((track) => track.stop());
@@ -221,8 +329,13 @@ export function ScanConsole({
     setResult(null);
     setManual("");
     lastScanRef.current = null;
+    if (controlsRef.current) {
+      controlsRef.current.resume();
+      setCameraError(null);
+      setCameraState("scanning");
+      return;
+    }
     setCameraState("idle");
-    await stopCamera();
   }
 
   return (
@@ -288,7 +401,10 @@ export function ScanConsole({
                     onClick={startCamera}
                     className="mt-4 inline-flex items-center gap-2 rounded-full bg-lime px-4 py-2.5 text-xs font-bold text-forest transition-transform hover:-translate-y-0.5"
                   >
-                    <ScanLine className="h-4 w-4" /> Start camera
+                    <ScanLine className="h-4 w-4" />{" "}
+                    {cameraState === "paused" && controlsRef.current
+                      ? "Resume camera"
+                      : "Start camera"}
                   </button>
                 ) : (
                   <Loader2 className="mt-4 h-5 w-5 animate-spin text-lime" />

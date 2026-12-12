@@ -111,7 +111,7 @@ export function AddToCartButton({
             type="button"
             onClick={decrease}
             aria-label={`Decrease ${item.name} quantity`}
-            className="grid h-8 w-8 place-items-center rounded-full hover:bg-paper"
+            className="grid h-9 w-9 place-items-center rounded-full hover:bg-paper"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
@@ -121,7 +121,7 @@ export function AddToCartButton({
             onClick={increase}
             disabled={inBasket >= MAX_PER_ITEM}
             aria-label={`Increase ${item.name} quantity`}
-            className="grid h-8 w-8 place-items-center rounded-full hover:bg-paper disabled:opacity-35"
+            className="grid h-9 w-9 place-items-center rounded-full hover:bg-paper disabled:opacity-35"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -184,7 +184,7 @@ export function AddToCartButton({
       type="button"
       onClick={handleAdd}
       className={cn(
-        "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-forest text-cream transition-all hover:scale-105 hover:bg-leaf",
+        "grid h-10 w-10 shrink-0 place-items-center rounded-full bg-forest text-cream transition-all hover:scale-105 hover:bg-leaf sm:h-9 sm:w-9",
         className,
       )}
       aria-label={`Add ${item.name} to basket`}

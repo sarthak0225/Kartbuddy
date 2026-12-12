@@ -120,7 +120,7 @@ export function BasketDrawer() {
                         type="button"
                         onClick={() => remove(item.storeProductId)}
                         aria-label={`Remove ${item.name}`}
-                        className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted hover:bg-rose-50 hover:text-rose-600"
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-rose-50 hover:text-rose-600"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -138,7 +138,7 @@ export function BasketDrawer() {
                                 )
                           }
                           aria-label={`Decrease ${item.name} quantity`}
-                          className="grid h-7 w-7 place-items-center rounded-full text-muted hover:text-ink"
+                          className="grid h-9 w-9 place-items-center rounded-full text-muted hover:text-ink"
                         >
                           <Minus className="h-3 w-3" />
                         </button>
@@ -155,7 +155,7 @@ export function BasketDrawer() {
                           }
                           disabled={item.quantity >= MAX_PER_ITEM}
                           aria-label={`Increase ${item.name} quantity`}
-                          className="grid h-7 w-7 place-items-center rounded-full text-muted hover:text-ink disabled:opacity-35"
+                          className="grid h-9 w-9 place-items-center rounded-full text-muted hover:text-ink disabled:opacity-35"
                         >
                           <Plus className="h-3 w-3" />
                         </button>

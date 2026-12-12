@@ -13,7 +13,10 @@ export default function ShopLayout({
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip">
       <SiteHeader />
-      <main className="flex-1 pb-20 md:pb-0">{children}</main>
+      {/* Bottom space keeps the basket bar and nav from covering taps. */}
+      <main className="flex-1 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-0">
+        {children}
+      </main>
       <SiteFooter />
       <ShopBottomNav />
       <MobileBasketBar />
