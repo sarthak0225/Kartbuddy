@@ -147,7 +147,7 @@ KARTBUDDY_SEED_FORCE=true npm run db:seed
 
 ### 3. Configure Vercel
 
-1. Import the GitHub repository in Vercel. The project is already linked to `kartbuddy1.vercel.app`.
+1. Import the GitHub repository in Vercel. The project is connected to `sarthak0225/Kartbuddy` (production branch `main`) and served at `kartbuddy1.vercel.app`, so every push to `main` deploys automatically.
 2. Add the environment variables above for **Production** and **Preview**:
    - `DATABASE_URL` (pooled, port `6543`)
    - `AUTH_PIN_PEPPER`
