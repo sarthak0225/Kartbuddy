@@ -122,7 +122,7 @@ export function CartView({ store }: { store: StoreInfo }) {
                                   item.quantity - 1,
                                 )
                           }
-                          className="grid h-9 w-9 place-items-center rounded-full text-muted transition-colors hover:text-ink disabled:opacity-40"
+                          className="grid h-11 w-11 place-items-center rounded-full text-muted transition-colors hover:text-ink disabled:opacity-40"
                           aria-label={`Decrease ${item.name} quantity`}
                         >
                           <Minus className="h-3.5 w-3.5" />
@@ -136,7 +136,7 @@ export function CartView({ store }: { store: StoreInfo }) {
                             setQuantity(item.storeProductId, item.quantity + 1)
                           }
                           disabled={item.quantity >= MAX_PER_ITEM}
-                          className="grid h-9 w-9 place-items-center rounded-full text-muted transition-colors hover:text-ink disabled:opacity-40"
+                          className="grid h-11 w-11 place-items-center rounded-full text-muted transition-colors hover:text-ink disabled:opacity-40"
                           aria-label={`Increase ${item.name} quantity`}
                         >
                           <Plus className="h-3.5 w-3.5" />
@@ -150,7 +150,7 @@ export function CartView({ store }: { store: StoreInfo }) {
                       <button
                         type="button"
                         onClick={() => remove(item.storeProductId)}
-                        className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
+                        className="grid h-11 w-11 place-items-center rounded-full text-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
                         aria-label={`Remove ${item.name}`}
                       >
                         <Trash2 className="h-4 w-4" />

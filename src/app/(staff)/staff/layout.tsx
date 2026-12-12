@@ -1,3 +1,4 @@
+import { StaffBottomNav } from "@/components/staff-bottom-nav";
 import { StaffNav } from "@/components/staff-nav";
 import { staffPortalRoles } from "@/lib/auth/roles";
 import { requireStoreRole } from "@/lib/auth/session";
@@ -14,7 +15,7 @@ export default async function StaffLayout({
   const session = await requireStoreRole(staffPortalRoles);
 
   return (
-    <div className="min-h-screen bg-[#f3f0e5]">
+    <div className="min-h-dvh bg-[#f3f0e5] pb-nav md:pb-0">
       <StaffNav
         storeName={
           session.storeName
@@ -33,6 +34,7 @@ export default async function StaffLayout({
           timestamp. Session limited to {session.storeName ?? "this store"}.
         </p>
       </footer>
+      <StaffBottomNav role={session.role} />
     </div>
   );
 }

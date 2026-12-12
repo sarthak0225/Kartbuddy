@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
+import type { PhotoCaptureMethod } from "@/db/schema";
 
 const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "shelf-photos";
 
@@ -12,6 +13,14 @@ const extensionByType: Record<string, string> = {
 
 // Vercel caps serverless request bodies at ~4.5 MB, so keep some headroom.
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+
+export type ShelfPhotoMeta = {
+  storeId: string;
+  staffId: string;
+  captureSession: string;
+  capturedAt: Date;
+  method: PhotoCaptureMethod;
+};
 
 let client: ReturnType<typeof createClient> | null = null;
 
@@ -29,9 +38,43 @@ function supabase() {
   return client;
 }
 
-export async function uploadShelfPhoto(file: File): Promise<string | null> {
+function hasImageSignature(bytes: Uint8Array, type: string) {
+  if (type === "image/jpeg") {
+    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (type === "image/png") {
+    return (
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47
+    );
+  }
+  if (type === "image/webp") {
+    return (
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
+    );
+  }
+  return false;
+}
+
+export async function uploadShelfPhoto(
+  file: File,
+  meta: ShelfPhotoMeta,
+): Promise<string | null> {
   const extension = extensionByType[file.type];
-  if (!extension || file.size > MAX_PHOTO_BYTES) return null;
+  if (!extension || file.size <= 0 || file.size > MAX_PHOTO_BYTES) return null;
+
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const signature = bytes.subarray(0, 12);
+  if (!hasImageSignature(signature, file.type)) return null;
 
   const supabaseClient = supabase();
   if (!supabaseClient) {
@@ -41,12 +84,14 @@ export async function uploadShelfPhoto(file: File): Promise<string | null> {
     return null;
   }
 
-  const filename = `${Date.now()}-${crypto.randomUUID()}.${extension}`;
+  // Pending objects are namespaced by store, staff and capture session so the
+  // review trail is visible in storage as well as in the database.
+  const filename = `pending/${meta.storeId}/${meta.staffId}/${meta.captureSession}/${meta.capturedAt.getTime()}-${crypto.randomUUID()}.${extension}`;
   const { error } = await supabaseClient.storage
     .from(bucket)
-    .upload(filename, Buffer.from(await file.arrayBuffer()), {
+    .upload(filename, bytes, {
       contentType: file.type,
-      cacheControl: "31536000",
+      cacheControl: "3600",
       upsert: false,
     });
 

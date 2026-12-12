@@ -5,7 +5,7 @@ import { KartbuddyMark } from "@/components/logo";
 export function SiteFooter() {
   return (
     <footer className="mt-20 bg-forest text-cream">
-      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 pb-28 pt-14 sm:px-6 md:pb-14">
         <div className="grid gap-10 md:grid-cols-[1.6fr_1fr_1fr]">
           <div>
             <div className="flex items-center gap-2.5">

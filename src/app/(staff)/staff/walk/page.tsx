@@ -143,12 +143,25 @@ export default async function StaffWalkPage() {
               className="group flex gap-4 rounded-3xl border border-line bg-cream p-4 transition-all hover:-translate-y-0.5 hover:shadow-soft"
             >
               {row.lastWalk?.photoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={row.lastWalk.photoUrl}
-                  alt={`${row.category.name} shelf`}
-                  className="h-24 w-24 shrink-0 rounded-2xl object-cover"
-                />
+                <span className="relative block h-24 w-24 shrink-0 overflow-hidden rounded-2xl">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={row.lastWalk.photoUrl}
+                    alt={`${row.category.name} shelf`}
+                    loading="lazy"
+                    decoding="async"
+                    width={192}
+                    height={192}
+                    className="h-full w-full object-cover"
+                  />
+                  {row.lastWalk.photoStatus !== "verified" ? (
+                    <span className="absolute inset-x-0 bottom-0 bg-ink/70 px-1.5 py-1 text-center text-[8px] font-bold uppercase tracking-wide text-lime">
+                      {row.lastWalk.photoStatus === "rejected"
+                        ? "Rejected"
+                        : "In review"}
+                    </span>
+                  ) : null}
+                </span>
               ) : (
                 <span
                   className={`grid h-24 w-24 shrink-0 place-items-center rounded-2xl text-4xl ${tint.tile}`}

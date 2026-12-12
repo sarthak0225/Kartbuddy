@@ -8,6 +8,13 @@
       "when": 1797059551829,
       "tag": "0000_postgres_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797064665175,
+      "tag": "0001_green_electro",
+      "breakpoints": true
     }
   ]
 }

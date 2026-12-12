@@ -165,7 +165,67 @@ export default async function AdminInventoryPage({
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-line/60 md:hidden">
+            {data.items.map((item) => (
+              <li key={item.storeProductId} className="px-4 py-3.5">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-paper text-xl">
+                    {item.emoji}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{item.name}</p>
+                    <p className="mt-0.5 truncate text-[10px] text-muted">
+                      Aisle {item.aisle}/{item.shelf} · {item.unitLabel} ·{" "}
+                      {item.lastVerifiedAt
+                        ? timeAgo(item.lastVerifiedAt)
+                        : "Never verified"}
+                    </p>
+                  </div>
+                  <StatusPill tone={stateTone[item.stockState]}>
+                    {item.stockState === "low" ? "Few left" : item.stockState}
+                  </StatusPill>
+                </div>
+                <form
+                  action={quickUpdateStockAction}
+                  className="mt-2.5 grid grid-cols-[1fr_4.5rem_auto] items-center gap-2"
+                >
+                  <input
+                    type="hidden"
+                    name="storeProductId"
+                    value={item.storeProductId}
+                  />
+                  <select
+                    name="stockState"
+                    defaultValue={item.stockState}
+                    aria-label={`Stock state for ${item.name}`}
+                    className="min-h-11 rounded-xl border border-line bg-cream px-2.5 text-xs outline-none focus:border-forest/40"
+                  >
+                    <option value="in">In stock</option>
+                    <option value="low">Low</option>
+                    <option value="out">Out</option>
+                  </select>
+                  <input
+                    name="qty"
+                    type="number"
+                    min="0"
+                    max="9999"
+                    defaultValue={item.qtyEstimate}
+                    aria-label={`Estimated quantity for ${item.name}`}
+                    className="min-h-11 w-full rounded-xl border border-line bg-cream px-2.5 text-xs outline-none focus:border-forest/40"
+                  />
+                  <SubmitButton
+                    pendingLabel="…"
+                    className="min-h-11 rounded-xl bg-forest px-4 text-[11px] font-semibold text-cream hover:bg-leaf disabled:opacity-60"
+                  >
+                    Save
+                  </SubmitButton>
+                </form>
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[900px] text-left text-xs">
               <thead className="border-b border-line/70 bg-paper/50 text-[9px] uppercase tracking-[0.14em] text-muted">
                 <tr>
@@ -245,6 +305,7 @@ export default async function AdminInventoryPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <Pagination

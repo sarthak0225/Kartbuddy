@@ -187,7 +187,43 @@ export default async function AdminCatalogPage({
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-line/60 md:hidden">
+            {data.items.map((item) => (
+              <li key={item.storeProductId}>
+                <Link
+                  href={`/admin/catalog/${item.storeProductId}`}
+                  className="flex items-center gap-3 px-4 py-3.5 active:bg-paper/60"
+                >
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-paper text-xl">
+                    {item.emoji}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">
+                      {item.name}
+                    </p>
+                    <p className="mt-0.5 truncate text-[10px] text-muted">
+                      {item.unitLabel} · Aisle {item.aisle}/{item.shelf}
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold">
+                        {formatINR(item.pricePaise)}
+                      </span>
+                      <StatusPill tone={stateTone[item.stockState]}>
+                        {stateLabel[item.stockState]}
+                      </StatusPill>
+                      <span className="text-[10px] text-muted">
+                        {item.qtyEstimate} est.
+                      </span>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-muted" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[920px] text-left text-xs">
               <thead className="border-b border-line/70 bg-paper/50 text-[9px] uppercase tracking-[0.14em] text-muted">
                 <tr>
@@ -257,6 +293,7 @@ export default async function AdminCatalogPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <Pagination

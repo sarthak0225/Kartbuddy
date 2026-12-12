@@ -10,7 +10,6 @@ import {
   ScanLine,
   ShieldCheck,
   Store,
-  UserRound,
 } from "lucide-react";
 import { logoutAction } from "@/app/login/actions";
 import { KartbuddyMark } from "@/components/logo";
@@ -109,36 +108,6 @@ export function StaffNav({
         </div>
       </div>
 
-      <div className="border-t border-cream/10 md:hidden">
-        <div className="no-scrollbar mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 py-2">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-colors",
-                isActive(link.href, link.exact)
-                  ? "bg-cream/10 text-lime"
-                  : "text-cream/60 hover:text-cream",
-              )}
-            >
-              <link.icon className="h-3.5 w-3.5" />
-              {link.label}
-            </Link>
-          ))}
-          {isManager ? (
-            <Link
-              href="/admin"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-cream/60 hover:text-cream"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" /> Admin
-            </Link>
-          ) : null}
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 px-2 text-[10px] text-cream/40">
-            <UserRound className="h-3 w-3" /> {roleLabels[role]}
-          </span>
-        </div>
-      </div>
     </header>
   );
 }

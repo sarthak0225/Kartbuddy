@@ -8,12 +8,13 @@ import {
   Clock3,
   ShieldCheck,
 } from "lucide-react";
-import { ShelfPhotoField } from "@/components/shelf-photo-field";
+import { LiveShelfPhoto } from "@/components/live-shelf-photo";
 import { StockBadge } from "@/components/stock-badge";
 import { SubmitButton } from "@/components/submit-button";
 import { getStore, getWalkCategory } from "@/db/queries";
+import { photoStatusLabel, photoStatusTone } from "@/lib/photo";
 import { getStockView, tintFor } from "@/lib/stock";
-import { cn, friendlyWhen, timeAgo } from "@/lib/utils";
+import { cn, formatTime, friendlyWhen, timeAgo } from "@/lib/utils";
 import { logShelfWalkAction, updateStockAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -157,7 +158,7 @@ export default async function StaffWalkCategoryPage({
                           name="state"
                           value={option.value}
                           className={cn(
-                            "rounded-full px-2.5 py-1.5 text-[10px] font-bold transition-colors",
+                            "min-h-10 rounded-full px-3 py-2 text-[10px] font-bold transition-colors",
                             active && option.value === "in"
                               ? "bg-forest text-cream"
                               : active && option.value === "low"
@@ -195,7 +196,7 @@ export default async function StaffWalkCategoryPage({
             </p>
 
             <div className="mt-4">
-              <ShelfPhotoField />
+              <LiveShelfPhoto />
             </div>
 
             <label className="mt-3 block">
@@ -219,7 +220,8 @@ export default async function StaffWalkCategoryPage({
             </div>
 
             <p className="mt-2.5 text-center text-[10px] leading-relaxed text-muted">
-              Shoppers see the new timestamp immediately. No per-item photos.
+              Shoppers see the new timestamp immediately. A live photo goes to
+              review before it is shown.
             </p>
           </form>
 
@@ -242,12 +244,37 @@ export default async function StaffWalkCategoryPage({
                   </p>
                 ) : null}
                 {walk.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={walk.photoUrl}
-                    alt={`${category.name} shelf`}
-                    className="mt-3 h-32 w-full rounded-2xl object-cover"
-                  />
+                  <>
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide ring-1 ring-inset ${
+                          walk.photoStatus
+                            ? photoStatusTone[walk.photoStatus]
+                            : "bg-stone-100 text-stone-600 ring-stone-200"
+                        }`}
+                      >
+                        {walk.photoStatus
+                          ? photoStatusLabel[walk.photoStatus]
+                          : "Unreviewed"}
+                      </span>
+                      {walk.photoCapturedAt ? (
+                        <span className="inline-flex items-center gap-1 text-[9px] text-muted">
+                          <Camera className="h-3 w-3" /> Live capture at{" "}
+                          {formatTime(walk.photoCapturedAt)}
+                        </span>
+                      ) : null}
+                    </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={walk.photoUrl}
+                      alt={`${category.name} shelf`}
+                      loading="lazy"
+                      decoding="async"
+                      width={640}
+                      height={360}
+                      className="mt-2 h-32 w-full rounded-2xl object-cover"
+                    />
+                  </>
                 ) : (
                   <p className="mt-2.5 flex items-center gap-1.5 text-[10px] text-muted">
                     <Camera className="h-3 w-3" /> No photo attached to this

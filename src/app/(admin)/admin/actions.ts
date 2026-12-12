@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -8,6 +8,7 @@ import { db } from "@/db";
 import {
   authAccounts,
   categories,
+  freshnessWalks,
   inventoryEvents,
   orderEvents,
   orders,
@@ -1000,4 +1001,50 @@ export async function createSupportRequestAction(
     error: null,
     success: "Support request sent to the Kartbuddy platform team.",
   };
+}
+
+async function reviewShelfPhoto(
+  formData: FormData,
+  decision: "verified" | "rejected",
+) {
+  const session = await requireStoreRole(adminPortalRoles);
+  const walkId = String(formData.get("walkId") ?? "");
+  if (!walkId) return;
+
+  const reason = String(formData.get("reason") ?? "")
+    .trim()
+    .slice(0, 300);
+
+  if (decision === "rejected" && reason.length < 3) return;
+
+  await db
+    .update(freshnessWalks)
+    .set({
+      photoStatus: decision,
+      photoVerifiedAt: new Date(),
+      photoVerifiedBy: session.name,
+      photoRejectionReason: decision === "rejected" ? reason : null,
+    })
+    .where(
+      and(
+        eq(freshnessWalks.id, walkId),
+        eq(freshnessWalks.storeId, session.storeId),
+        isNotNull(freshnessWalks.photoUrl),
+      ),
+    );
+
+  revalidatePath("/admin/verification");
+  revalidatePath("/staff/walk");
+  revalidatePath("/staff/walk/[categorySlug]", "page");
+  revalidatePath("/shop");
+  revalidatePath("/shop/[slug]", "page");
+  revalidatePath("/");
+}
+
+export async function verifyShelfPhotoAction(formData: FormData) {
+  await reviewShelfPhoto(formData, "verified");
+}
+
+export async function rejectShelfPhotoAction(formData: FormData) {
+  await reviewShelfPhoto(formData, "rejected");
 }

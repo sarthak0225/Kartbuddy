@@ -21,6 +21,11 @@ const createdAt = () =>
     .$defaultFn(() => new Date());
 
 export type StockState = "in" | "low" | "out";
+export type PhotoVerificationStatus =
+  | "pending_verification"
+  | "verified"
+  | "rejected";
+export type PhotoCaptureMethod = "live_camera" | "camera_capture";
 export type OrderMode = "pickup" | "delivery";
 export type OrderStatus =
   | "placed"
@@ -286,6 +291,21 @@ export const freshnessWalks = pgTable(
       .notNull()
       .references(() => categories.id, { onDelete: "cascade" }),
     photoUrl: text("photo_url"),
+    photoStatus: text("photo_status").$type<PhotoVerificationStatus>(),
+    photoCapturedAt: timestamp("photo_captured_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    photoCapturedByStaffId: text("photo_captured_by_staff_id"),
+    photoCaptureSession: text("photo_capture_session"),
+    photoCaptureMethod: text("photo_capture_method").$type<PhotoCaptureMethod>(),
+    photoCapturedInSession: boolean("photo_captured_in_session"),
+    photoVerifiedAt: timestamp("photo_verified_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    photoVerifiedBy: text("photo_verified_by"),
+    photoRejectionReason: text("photo_rejection_reason"),
     note: text("note"),
     checkedBy: text("checked_by").notNull().default("Store team"),
     checkedAt: timestamp("checked_at", {
@@ -299,6 +319,7 @@ export const freshnessWalks = pgTable(
   (table) => [
     index("freshness_walks_category_idx").on(table.categoryId),
     index("freshness_walks_store_idx").on(table.storeId),
+    index("freshness_walks_photo_status_idx").on(table.photoStatus),
   ],
 );
 

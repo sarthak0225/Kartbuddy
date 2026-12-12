@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, inArray, like, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  like,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { db } from "./index";
 import {
   batches,
@@ -11,6 +22,7 @@ import {
   staff,
   storeProducts,
   stores,
+  type PhotoVerificationStatus,
   type StockState,
 } from "./schema";
 import { getStockView } from "@/lib/stock";
@@ -61,6 +73,10 @@ export type WalkWithCategory = {
   id: string;
   categoryId: string;
   photoUrl: string | null;
+  photoStatus: PhotoVerificationStatus | null;
+  photoCapturedAt: Date | null;
+  photoVerifiedAt: Date | null;
+  photoRejectionReason: string | null;
   note: string | null;
   checkedBy: string;
   checkedAt: Date;
@@ -293,6 +309,10 @@ export async function getLatestWalks(
       id: freshnessWalks.id,
       categoryId: freshnessWalks.categoryId,
       photoUrl: freshnessWalks.photoUrl,
+      photoStatus: freshnessWalks.photoStatus,
+      photoCapturedAt: freshnessWalks.photoCapturedAt,
+      photoVerifiedAt: freshnessWalks.photoVerifiedAt,
+      photoRejectionReason: freshnessWalks.photoRejectionReason,
       note: freshnessWalks.note,
       checkedBy: freshnessWalks.checkedBy,
       checkedAt: freshnessWalks.checkedAt,
@@ -314,6 +334,44 @@ export async function getLatestWalks(
     seen.add(row.categoryId);
     return true;
   });
+}
+
+export async function getPhotoReviewQueue(
+  storeId: string,
+  limit = 24,
+): Promise<WalkWithCategory[]> {
+  const rows = await db
+    .select({
+      id: freshnessWalks.id,
+      categoryId: freshnessWalks.categoryId,
+      photoUrl: freshnessWalks.photoUrl,
+      photoStatus: freshnessWalks.photoStatus,
+      photoCapturedAt: freshnessWalks.photoCapturedAt,
+      photoVerifiedAt: freshnessWalks.photoVerifiedAt,
+      photoRejectionReason: freshnessWalks.photoRejectionReason,
+      note: freshnessWalks.note,
+      checkedBy: freshnessWalks.checkedBy,
+      checkedAt: freshnessWalks.checkedAt,
+      categoryName: categories.name,
+      categorySlug: categories.slug,
+      categoryEmoji: categories.emoji,
+      categoryTint: categories.tint,
+      categoryIsFresh: categories.isFresh,
+      categoryTtlHours: categories.ttlHours,
+    })
+    .from(freshnessWalks)
+    .innerJoin(categories, eq(categories.id, freshnessWalks.categoryId))
+    .where(
+      and(
+        eq(freshnessWalks.storeId, storeId),
+        isNotNull(freshnessWalks.photoUrl),
+        eq(freshnessWalks.photoStatus, "pending_verification"),
+      ),
+    )
+    .orderBy(desc(freshnessWalks.checkedAt))
+    .limit(limit);
+
+  return rows;
 }
 
 export type StoreHealth = {

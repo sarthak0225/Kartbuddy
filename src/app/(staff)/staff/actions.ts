@@ -102,10 +102,45 @@ export async function logShelfWalkAction(formData: FormData) {
 
   const now = new Date();
 
+  // Live-only provenance. A walk photo is accepted only when it carries the
+  // camera-capture fields written by <LiveShelfPhoto />. Without them the photo
+  // is dropped and the walk is still logged without evidence.
+  const captureSession = String(formData.get("photoCaptureSession") ?? "")
+    .trim()
+    .slice(0, 64);
+  const captureMethod = String(formData.get("photoCaptureMethod") ?? "");
+  const capturedInSession =
+    String(formData.get("photoCapturedInSession") ?? "") === "true";
+  const capturedAtRaw = String(formData.get("photoCapturedAt") ?? "");
+  const capturedAt = capturedAtRaw ? new Date(capturedAtRaw) : null;
+  const liveCaptureValid =
+    captureMethod === "live_camera" &&
+    capturedInSession &&
+    captureSession.length > 0 &&
+    capturedAt !== null &&
+    !Number.isNaN(capturedAt.getTime()) &&
+    Math.abs(now.getTime() - capturedAt.getTime()) <= 15 * 60 * 1000;
+
   let photoUrl: string | null = null;
+  let photoStatus: "pending_verification" | null = null;
   const photo = formData.get("photo");
-  if (photo instanceof File && photo.size > 0) {
-    photoUrl = await uploadShelfPhoto(photo);
+  if (
+    photo instanceof File &&
+    photo.size > 0 &&
+    liveCaptureValid &&
+    capturedAt
+  ) {
+    const uploaded = await uploadShelfPhoto(photo, {
+      storeId: session.storeId,
+      staffId: session.staffId ?? session.accountId,
+      captureSession,
+      capturedAt,
+      method: "live_camera",
+    });
+    if (uploaded) {
+      photoUrl = uploaded;
+      photoStatus = "pending_verification";
+    }
   }
 
   await db.transaction(async (tx) => {
@@ -113,6 +148,12 @@ export async function logShelfWalkAction(formData: FormData) {
       storeId: session.storeId,
       categoryId: category.id,
       photoUrl,
+      photoStatus,
+      photoCapturedAt: photoUrl ? capturedAt : null,
+      photoCapturedByStaffId: photoUrl ? (session.staffId ?? session.accountId) : null,
+      photoCaptureSession: photoUrl ? captureSession : null,
+      photoCaptureMethod: photoUrl ? "live_camera" : null,
+      photoCapturedInSession: photoUrl ? true : null,
       note: note || null,
       checkedBy: session.name,
       checkedAt: now,

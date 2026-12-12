@@ -102,7 +102,7 @@ export default async function HomePage() {
               Now live at {store.name} · {store.locality}
             </p>
 
-            <h1 className="mt-6 text-[3.1rem] font-semibold leading-[0.95] text-ink sm:text-6xl lg:text-[4.35rem]">
+            <h1 className="fluid-title mt-6 font-semibold text-ink">
               Know it&apos;s{" "}
               <span className="relative inline-block italic text-forest">
                 <span

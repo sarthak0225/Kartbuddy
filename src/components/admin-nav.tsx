@@ -161,7 +161,7 @@ export function AdminNav({
               <button
                 type="submit"
                 aria-label="Sign out"
-                className="grid h-8 w-8 place-items-center rounded-full border border-cream/15 text-cream/70"
+                className="grid h-10 w-10 place-items-center rounded-full border border-cream/15 text-cream/70"
               >
                 <LogOut className="h-3.5 w-3.5" />
               </button>
@@ -175,7 +175,7 @@ export function AdminNav({
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors",
+                  "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold transition-colors",
                   isActive(link.href, link.exact)
                     ? "bg-cream/10 text-lime"
                     : "text-cream/60",

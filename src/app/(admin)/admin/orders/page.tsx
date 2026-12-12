@@ -167,7 +167,51 @@ export default async function AdminOrdersPage({
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-line/60 md:hidden">
+            {data.orders.map((order) => (
+              <li key={order.id}>
+                <Link
+                  href={`/admin/orders/${order.publicId}`}
+                  className="block px-4 py-3.5 active:bg-paper/60"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">
+                        {order.customerName}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[10px] text-muted">
+                        {order.publicId} · {timeAgo(order.createdAt)}
+                      </p>
+                    </div>
+                    <OrderStatusChip status={order.status} />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted">
+                    <span>{order.pickupSlot ?? "No slot"}</span>
+                    <span>
+                      {order.unitCount} units · {order.itemCount} lines
+                    </span>
+                    <span className="font-semibold text-ink">
+                      {formatINR(order.totalPaise)}
+                    </span>
+                    <StatusPill
+                      tone={
+                        order.paymentStatus === "paid"
+                          ? "emerald"
+                          : order.status === "cancelled"
+                            ? "stone"
+                            : "amber"
+                      }
+                    >
+                      {order.paymentStatus === "paid" ? "Paid" : "Due"}
+                    </StatusPill>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[860px] text-left text-xs">
               <thead className="border-b border-line/70 bg-paper/50 text-[9px] uppercase tracking-[0.14em] text-muted">
                 <tr>
@@ -240,6 +284,7 @@ export default async function AdminOrdersPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <Pagination

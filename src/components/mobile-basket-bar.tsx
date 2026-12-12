@@ -17,7 +17,7 @@ export function MobileBasketBar() {
   if (!ready || count === 0 || hiddenRoute) return null;
 
   return (
-    <div className="fixed inset-x-3 bottom-3 z-[60] lg:hidden">
+    <div className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 md:hidden">
       <button
         type="button"
         onClick={() => setDrawerOpen(true)}

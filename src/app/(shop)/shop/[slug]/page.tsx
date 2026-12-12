@@ -14,6 +14,7 @@ import { SectionHeading } from "@/components/section-heading";
 import { StockBadge } from "@/components/stock-badge";
 import { getProduct, getStore } from "@/db/queries";
 import { toCartItem } from "@/lib/cart";
+import { customerPhotoUrl } from "@/lib/photo";
 import { getStockView, stockToneStyles, tintFor } from "@/lib/stock";
 import {
   formatDate,
@@ -352,13 +353,23 @@ export default async function ProductPage({
               </p>
             ) : null}
 
-            {walk?.photoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={walk.photoUrl}
-                alt={`Shelf photo for ${item.categoryName}`}
-                className="mt-4 h-44 w-full rounded-2xl object-cover"
-              />
+            {walk && customerPhotoUrl(walk) ? (
+              <figure className="mt-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={customerPhotoUrl(walk) ?? undefined}
+                  alt={`Reviewed shelf photo for ${item.categoryName}`}
+                  loading="lazy"
+                  decoding="async"
+                  width={720}
+                  height={405}
+                  className="h-44 w-full rounded-2xl object-cover"
+                />
+                <figcaption className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted">
+                  <ShieldCheck className="h-3 w-3 text-leaf" /> Live shelf photo,
+                  reviewed by store staff.
+                </figcaption>
+              </figure>
             ) : null}
           </div>
 
