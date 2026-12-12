@@ -22,6 +22,25 @@ type Shot = {
 const MAX_EDGE = 1600;
 const JPEG_QUALITY = 0.82;
 
+/** Older phone browsers lack crypto.randomUUID, which would break the
+ *  capture-session check on the server. Fall back to a random hex string. */
+function newCaptureSession() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let index = 0; index < bytes.length; index += 1) {
+      bytes[index] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
+}
+
 /**
  * Live-only shelf photo capture.
  *
@@ -41,7 +60,7 @@ export function LiveShelfPhoto() {
   const [flash, setFlash] = useState(false);
 
   useEffect(() => {
-    setCaptureSession(crypto.randomUUID());
+    setCaptureSession(newCaptureSession());
     return () => {
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -144,12 +163,20 @@ export function LiveShelfPhoto() {
     );
     const preview = URL.createObjectURL(blob);
 
+    // Clear the previous shot BEFORE attaching. Setting input.value = ""
+    // empties the file input, so attaching first would drop the new photo
+    // and the walk would be saved without evidence.
+    clearShot();
+
     try {
       if (typeof DataTransfer === "undefined") throw new Error("no file API");
+      const input = fileInputRef.current;
+      if (!input) throw new Error("no file input");
       const transfer = new DataTransfer();
       transfer.items.add(file);
-      if (fileInputRef.current) {
-        fileInputRef.current.files = transfer.files;
+      input.files = transfer.files;
+      if (!input.files || input.files.length === 0) {
+        throw new Error("attach failed");
       }
     } catch {
       setError(
@@ -159,7 +186,6 @@ export function LiveShelfPhoto() {
       return;
     }
 
-    clearShot();
     setShot({ file, preview, capturedAt: new Date().toISOString() });
     setError(null);
     stopStream();
