@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   ArrowRight,
   Minus,
@@ -24,6 +26,15 @@ export function BasketDrawer() {
     remove,
     ready,
   } = useCart();
+  const pathname = usePathname();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
+
+  // Close on every route change so the sheet never covers the next page.
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname, setDrawerOpen]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -39,9 +50,9 @@ export function BasketDrawer() {
     };
   }, [drawerOpen, setDrawerOpen]);
 
-  if (!drawerOpen) return null;
+  if (!drawerOpen || !mounted) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end justify-end sm:items-stretch">
       <button
         type="button"
@@ -70,7 +81,7 @@ export function BasketDrawer() {
             type="button"
             onClick={() => setDrawerOpen(false)}
             aria-label="Close basket"
-            className="grid h-9 w-9 place-items-center rounded-full border border-line bg-cream text-muted transition-colors hover:text-ink"
+            className="grid h-11 w-11 place-items-center rounded-full border border-line bg-cream text-muted transition-colors hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -169,7 +180,7 @@ export function BasketDrawer() {
               ))}
             </ul>
 
-            <div className="border-t border-line bg-cream px-5 py-4">
+            <div className="border-t border-line bg-cream px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted">
                   Subtotal · {pluralize(count, "item")}
@@ -199,6 +210,7 @@ export function BasketDrawer() {
           </>
         )}
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }
