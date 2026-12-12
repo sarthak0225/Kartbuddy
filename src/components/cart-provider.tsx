@@ -262,6 +262,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     feedback,
     dismissFeedback,
     setDrawer,
+    drawerOpen,
   ]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
